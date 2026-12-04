@@ -1,3 +1,5 @@
+import { IconPhone } from "@/components/icons";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { missingMetaSignup, requireMetaSignup, whatsAppGraphVersion } from "@/lib/env";
 import { requireRestaurant } from "@/lib/auth";
 import { formatTime } from "@/lib/domain/time";
@@ -19,31 +21,34 @@ export default async function WhatsAppPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-orange-950">WhatsApp</h1>
-      <p className="text-stone-600">
-        Conecta el WhatsApp Business que ya usas en el celular. El número se queda en la app y el bot contesta por la
-        misma línea.
-      </p>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="WhatsApp"
+        lede="Conecta el WhatsApp Business que ya usas en el celular. El número se queda en la app y el bot contesta por la misma línea."
+      />
 
       {connected ? (
-        <section className="flex flex-col gap-1 rounded-2xl bg-white p-4 shadow-sm">
-          <p className="text-sm text-stone-500">Número conectado</p>
-          <p className="text-xl font-bold text-orange-950">{status.displayPhone ?? status.phoneNumberId}</p>
+        <section className="card flex flex-col gap-1 p-4">
+          <p className="text-sm font-bold text-cacao-suave">Número conectado</p>
+          <p className="font-display text-2xl font-semibold text-barro-deep">{status.displayPhone ?? status.phoneNumberId}</p>
           {status.connectedAt ? (
-            <p className="text-sm text-stone-500">Desde {formatTime(status.connectedAt)}</p>
+            <p className="text-sm text-cacao-suave">
+              Desde <time dateTime={status.connectedAt}>{formatTime(status.connectedAt)}</time>
+            </p>
           ) : null}
-          <p className="text-sm text-stone-500">Cuenta {status.wabaId}</p>
+          <p className="text-sm text-cacao-suave">Cuenta {status.wabaId}</p>
           {status.webhookAt ? (
-            <p className="text-sm font-medium text-green-800">Webhook de esta cuenta registrado.</p>
+            <p className="text-sm font-bold text-cilantro">Webhook de esta cuenta registrado.</p>
           ) : (
-            <p className="text-sm font-medium text-amber-800">
+            <p className="text-sm font-bold text-maiz-deep">
               Falta registrar el webhook de esta cuenta{status.webhookError ? `: ${status.webhookError}` : "."}
             </p>
           )}
         </section>
       ) : (
-        <p className="rounded-2xl bg-white p-4 text-stone-600">Todavía no hay un número conectado.</p>
+        <EmptyState title="Todavía no hay un número conectado" icon={<IconPhone className="size-7" />}>
+          Cuando conectes el WhatsApp de la fonda, el número y el estado del webhook aparecen aquí.
+        </EmptyState>
       )}
 
       {config ? (
@@ -54,12 +59,12 @@ export default async function WhatsAppPage() {
           connected={connected}
         />
       ) : (
-        <section className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
-          <p className="font-semibold">Faltan variables para conectar un número:</p>
+        <section className="rounded-2xl bg-maiz p-4 text-sm text-maiz-deep">
+          <p className="font-extrabold">Faltan variables para conectar un número:</p>
           <ul className="mt-2 list-disc pl-5">
             {missing.map((name) => (
               <li key={name}>
-                <code>{name}</code>
+                <code className="font-bold">{name}</code>
               </li>
             ))}
           </ul>
@@ -68,9 +73,9 @@ export default async function WhatsAppPage() {
 
       {connected && !status.webhookAt ? <RetryWebhook /> : null}
 
-      <p className="text-xs text-stone-500">
-        En la app de Meta, el campo <code>smb_message_echoes</code> tiene que estar suscrito. Eso no cambia la URL del
-        webhook de la app: cada fonda registra la suya.
+      <p className="text-xs leading-relaxed text-cacao-suave">
+        En la app de Meta, el campo <code className="font-bold">smb_message_echoes</code> tiene que estar suscrito. Eso no
+        cambia la URL del webhook de la app: cada fonda registra la suya.
       </p>
     </div>
   );

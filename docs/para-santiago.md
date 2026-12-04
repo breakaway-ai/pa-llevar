@@ -8,7 +8,7 @@ Este documento describe lo que se agregó encima del MVP que ya está en `main`.
 2. **WhatsApp por restaurante.** Cada fonda conecta su propio número con Meta Embedded Signup **v4** y coexistencia (`featureType: whatsapp_business_app_onboarding`, `sessionInfoVersion: 3`). No se manda `extras.version`: v2 y v3 están deprecados y la versión la define la configuración del Embedded Signup Builder (`META_EMBEDDED_SIGNUP_CONFIG_ID`). El token se guarda cifrado en `whatsapp_credentials`. El número, el WABA y el teléfono visible quedan en `restaurants`. El webhook se registra **por WABA** con `override_callback_uri`. No se llama `POST /{app-id}/subscriptions` ni `POST /{phone-number-id}/register` (en coexistencia el número se queda en la app de WhatsApp Business).
 3. **Pausa del bot.** Un `smb_message_echoes` (el dueño contestó desde la app) guarda el mensaje como suyo y pausa ese chat `BOT_PAUSE_MINUTES` (30 por defecto). En el hilo hay un botón **Pausar bot** / **Reanudar bot** que pausa hasta que se reanude, aunque no haya llegado un eco.
 4. **Variables por funcionalidad.** `src/lib/env.ts` solo exige Supabase para arrancar. Anthropic, pey y WhatsApp se validan cuando se usan. Sin `ANTHROPIC_API_KEY` el panel abre; falla al leer una foto del menú o al contestar un chat.
-5. **Google y onboarding.** En `/login` está «Continuar con Google» (Supabase Auth). `/auth/callback` cambia el código por la sesión. Si el usuario no tiene fila en `memberships`, `/onboarding` crea el restaurante y la membresía. El correo y la contraseña de la demo siguen igual.
+5. **Onboarding, sin Google.** El login con Google se descartó: no hay botón ni hay que crear un cliente de OAuth. Se entra con correo y contraseña. Si el usuario no tiene fila en `memberships`, `/onboarding` crea el restaurante y la membresía. La demo del jurado sigue entrando con el usuario de prueba. `/auth/callback` puede quedar en el repo, pero no forma parte de la interfaz.
 
 ## Arquitectura
 
@@ -31,7 +31,7 @@ PEY_MODE=mock   pedidos ──▶ ids mock_* ──▶ /api/dev/pey/confirm (fir
 | Token cifrado | `src/lib/crypto/secret.ts`, tabla `whatsapp_credentials` |
 | Envío con el token de la fonda | `src/lib/whatsapp/send.ts` (si no hay token propio, usa `WHATSAPP_TOKEN`) |
 | Ecos y pausa | `parseOwnerEchoes` en `src/lib/whatsapp/inbound.ts`, `saveOwnerEcho` en `src/lib/whatsapp/repo.ts` |
-| Login Google | `src/app/login/login-form.tsx`, `src/app/auth/callback/route.ts` |
+| Login por correo | `src/app/login/login-form.tsx` |
 | Primera fonda | `src/app/onboarding/` |
 | Migración | `supabase/migrations/0002_whatsapp_pause.sql` |
 
@@ -75,13 +75,13 @@ Supabase sigue siendo obligatorio. `ANTHROPIC_API_KEY` solo al extraer el menú 
 ## Pasos manuales que el código no puede hacer
 
 - Aplicar `supabase/migrations/0002_whatsapp_pause.sql` en el proyecto de Supabase.
-- [Google OAuth](configuracion-google-oauth.md): proveedor en Supabase y cliente en Google Cloud.
+- Google OAuth no se usa. `docs/configuracion-google-oauth.md` quedó obsoleto; no configures un cliente de Google.
 - [Embedded Signup](configuracion-meta-embedded-signup.md): configuración v4, dominios, y el campo `smb_message_echoes` en el webhook de la app (eso no cambia la URL del webhook).
 - En Vercel, las variables de arriba. `PEY_MODE=live` en producción.
 
 ## Qué no hay que romper
 
-- No borres el login por correo: la demo del jurado entra así.
+- No borres el login por correo y no vuelvas a agregar «Continuar con Google». La demo del jurado entra con correo.
 - No apuntes el webhook de la app de Meta a otro lado desde el código. Cada WABA lleva su override.
 - No llames a `/{phone-number-id}/register` en el flujo de coexistencia.
 - Las escrituras del panel siguen en el servidor con la service role. No abras políticas de escritura para el navegador.

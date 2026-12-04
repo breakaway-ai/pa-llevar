@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRestaurant } from "@/lib/auth";
+import { IconChat } from "@/components/icons";
+import { BackLink, EmptyState, PhoneLink } from "@/components/ui";
 import { formatTime } from "@/lib/domain/time";
 import { conversationPause, getCustomer, isUuid, thread } from "@/lib/panel/queries";
 import { LiveRefresh } from "../../live-refresh";
@@ -20,6 +22,7 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
     conversationPause(restaurant.id, customerId),
   ]);
   const paused = pause?.paused ?? false;
+  const showPhone = Boolean(customer.phone && customer.phone !== customer.name);
   const pauseNote = !paused
     ? "El bot contesta solo."
     : pause?.manual
@@ -29,49 +32,60 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
         : "El bot está en pausa.";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <header className="flex items-center gap-3">
-        <Link href="/conversaciones" aria-label="Volver a conversaciones" className="rounded-full bg-white px-3 py-2">
-          ←
-        </Link>
+        <BackLink href="/conversaciones" label="Volver a conversaciones" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-bold text-orange-950">{customer.name}</h1>
-          {customer.phone && customer.phone !== customer.name ? (
-            <p className="text-sm text-stone-500">{customer.phone}</p>
-          ) : null}
+          <h1 className="truncate font-display text-2xl font-semibold text-barro-deep">{customer.name}</h1>
+          {showPhone && customer.phone ? <PhoneLink phone={customer.phone} /> : null}
         </div>
-        <Link href={`/clientes/${customer.id}`} className="shrink-0 text-sm font-semibold text-orange-800">
+        <Link href={`/clientes/${customer.id}`} className="btn btn-secondary h-11 shrink-0 px-3 text-sm whitespace-nowrap">
           Ver pedidos
         </Link>
       </header>
       <div
-        className={`flex items-center justify-between gap-3 rounded-2xl px-3 py-2 ${
-          paused ? "bg-amber-100 text-amber-950" : "bg-white text-stone-600"
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3 py-2 ${
+          paused ? "bg-maiz text-maiz-deep" : "border border-line bg-papel text-cacao-suave"
         }`}
       >
-        <p className="text-sm">{pauseNote}</p>
+        <p className="min-w-0 flex-1 text-sm font-semibold">{pauseNote}</p>
         <PauseButton customerId={customer.id} paused={paused} />
       </div>
       <LiveRefresh table="messages" filter={`customer_id=eq.${customer.id}`} />
-      <ol className="flex flex-col gap-2">
-        {messages.map((m) => (
-          <li
-            key={m.id}
-            className={`max-w-[85%] rounded-2xl px-3 py-2 shadow-sm ${
-              m.direction === "out" ? "self-end bg-green-100" : "self-start bg-white"
-            }`}
-          >
-            <span className="sr-only">{m.actor === "owner" ? "Tú: " : m.direction === "out" ? "Bot: " : "Cliente: "}</span>
-            {m.actor === "owner" ? <p className="text-xs font-semibold text-green-800">Tú</p> : null}
-            <p className="whitespace-pre-wrap break-words">
-              {m.kind === "image" ? "📷 " : ""}
-              {m.body || (m.kind === "text" ? "" : "Mensaje sin texto")}
-            </p>
-            <p className="mt-1 text-right text-xs text-stone-500">{formatTime(m.createdAt)}</p>
-          </li>
-        ))}
-      </ol>
-      <p className="text-center text-xs text-stone-500">
+      {messages.length === 0 ? (
+        <EmptyState title="Este chat está vacío" icon={<IconChat className="size-7" />}>
+          Todavía no hay mensajes con esta persona.
+        </EmptyState>
+      ) : (
+        <ol className="flex flex-col gap-2.5">
+          {messages.map((m) => {
+            const mine = m.actor === "owner";
+            const fromBot = !mine && m.direction === "out";
+            return (
+              <li
+                key={m.id}
+                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-card ${
+                  mine
+                    ? "self-end rounded-br-md bg-cilantro-soft text-cacao"
+                    : fromBot
+                      ? "self-end rounded-br-md bg-maiz text-cacao"
+                      : "self-start rounded-bl-md border border-line bg-papel"
+                }`}
+              >
+                <span className="sr-only">{mine ? "Tú: " : fromBot ? "Bot: " : "Cliente: "}</span>
+                {mine ? <p className="text-xs font-extrabold text-cilantro">Tú</p> : null}
+                <p className="whitespace-pre-wrap break-words">
+                  {m.body || (m.kind === "image" ? "Imagen" : m.kind === "text" ? "" : "Mensaje sin texto")}
+                </p>
+                <p className="mt-1 text-right text-xs font-semibold text-cacao-suave">
+                  <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <p className="text-center text-xs font-semibold text-cacao-suave">
         Si contestas desde la app de WhatsApp Business, el bot se pausa en este chat.
       </p>
       <ScrollToEnd count={messages.length} />

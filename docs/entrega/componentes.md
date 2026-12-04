@@ -27,7 +27,7 @@ El proyecto no se ha presentado en otros concursos, programas ni aceleradoras.
 | standardwebhooks | MIT |
 | zod | MIT |
 | Vitest, TypeScript, ESLint, tsx (solo desarrollo) | MIT / Apache-2.0 |
-| Tipografía Geist | SIL Open Font License |
+| Tipografías Fraunces y Nunito Sans | SIL Open Font License |
 | Twemoji (emojis de la imagen del menú) | CC-BY 4.0 (gráficos) |
 
 ## Herramientas de inteligencia artificial

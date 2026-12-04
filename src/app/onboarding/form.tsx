@@ -18,8 +18,8 @@ export function OnboardingForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-sm">
-      <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+    <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
+      <label className="flex flex-col gap-1.5 text-sm font-bold text-cacao">
         Nombre de la fonda
         <input
           name="name"
@@ -28,19 +28,15 @@ export function OnboardingForm() {
           maxLength={80}
           autoComplete="organization"
           placeholder="Fonda Doña Mary"
-          className="h-12 rounded-xl border border-stone-300 px-3 text-base text-stone-900 outline-none focus:border-orange-600"
+          className="field"
         />
       </label>
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="alert">
           {error}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-12 rounded-xl bg-orange-700 text-base font-semibold text-white disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary h-12 w-full">
         {pending ? "Creando…" : "Crear mi fonda"}
       </button>
     </form>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { IconCamera } from "@/components/icons";
 import { uploadMenuPhoto } from "./actions";
 
 const MAX_SIDE = 1600;
@@ -47,19 +48,20 @@ export function PhotoUpload({ hasMenu }: { hasMenu: boolean }) {
       <button
         type="button"
         disabled={pending}
+        aria-busy={pending}
         onClick={() => input.current?.click()}
-        className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-orange-700 text-lg font-semibold text-white shadow-sm disabled:opacity-70"
+        className="btn btn-primary min-h-16 w-full text-lg"
       >
-        <span aria-hidden className="text-2xl">
-          📷
-        </span>
+        <IconCamera className="size-6" />
         {pending ? "Leyendo el menú…" : hasMenu ? "Subir otra foto del menú" : "Subir foto del menú"}
       </button>
       {pending ? (
-        <p className="text-center text-sm text-stone-600">Estoy sacando platillos y precios. Tarda unos segundos.</p>
+        <p className="text-center text-sm font-semibold text-cacao-suave" aria-live="polite">
+          Estoy sacando platillos y precios. Tarda unos segundos.
+        </p>
       ) : null}
       {error ? (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="alert">
           {error}
         </p>
       ) : null}

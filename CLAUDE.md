@@ -1,6 +1,10 @@
 # Pa' llevar — notas para el agente
 
-El MVP (menú por foto, bot, CoDi con pey, panel) ya está en `main`. Léelo antes de cambiarlo. Lo que se agregó después está en [docs/para-santiago.md](docs/para-santiago.md).
+El MVP (menú por foto, bot, CoDi con pey, panel) ya está en `main`. Léelo antes de cambiarlo. Lo que se agregó después está en [docs/para-santiago.md](docs/para-santiago.md). La interfaz sigue [docs/design.md](docs/design.md).
+
+## Google se descartó
+
+No hay login con Google. No agregues «Continuar con Google» ni pidas configurar un cliente de Google. La entrada es correo y contraseña. Si el usuario no tiene membership, `/onboarding` crea la fonda. `/auth/callback` puede seguir en el repo, sin botón ni copia que lo ofrezca. `docs/configuracion-google-oauth.md` está obsoleto: no lo sigas.
 
 ## No romper
 
@@ -11,17 +15,28 @@ El MVP (menú por foto, bot, CoDi con pey, panel) ya está en `main`. Léelo ant
 - `src/lib/env.ts` valida por funcionalidad. Supabase es lo único obligatorio al arrancar. No vuelvas a exigir Anthropic, pey y WhatsApp en el mismo schema.
 - `PEY_MODE=mock` no debe existir como camino en un deploy público sin el header `x-pey-mock-secret`.
 
+## Interfaz
+
+- Identidad de fondita: crema, barro, maíz y cilantro. Tokens en `src/app/globals.css`. Sin hex nuevos en componentes.
+- Tipografía: Fraunces para títulos y precios, Nunito Sans para todo lo demás.
+- Español de México, de tú. Mobile first: columna `max-w-lg`, botones de al menos 44px, texto de campos a 16px.
+- Reutiliza `src/components/ui.tsx`, `brand.tsx`, `icons.tsx` y las clases `.btn`, `.card`, `.field`, `.alert`, `.badge`, `.empty`.
+- Toda pantalla vacía explica qué falta y ofrece el siguiente paso. Contraste AA, foco visible, estado con texto y no solo color.
+- La imagen de WhatsApp (`src/lib/menu/image.tsx`) y `src/app/icon.svg` repiten los hex del sistema porque no leen variables CSS.
+- No cambies lógica de negocio, rutas de API, acciones de servidor ni el esquema para acomodar el diseño.
+
 ## Dónde está cada cosa
 
 | Tema | Archivo |
 | --- | --- |
+| Sistema visual | `docs/design.md`, `src/app/globals.css`, `src/components/` |
 | Env por feature | `src/lib/env.ts` |
 | Mock de pey y webhook firmado | `src/lib/pey/client.ts`, `src/lib/pey/sign.ts`, `src/app/api/dev/pey/confirm/route.ts` |
 | Embedded Signup v4 + coexistencia | `src/lib/whatsapp/connect.ts`, `src/app/(panel)/whatsapp/` |
 | Pausa por `smb_message_echoes` y por el panel | `src/lib/whatsapp/inbound.ts`, `src/lib/whatsapp/repo.ts`, `src/app/(panel)/conversaciones/` |
-| Google y onboarding | `src/app/login/`, `src/app/auth/callback/route.ts`, `src/app/onboarding/` |
+| Login por correo y primera fonda | `src/app/login/`, `src/app/onboarding/` |
 | Migración | `supabase/migrations/0002_whatsapp_pause.sql` |
-| Configuración a mano | `docs/configuracion-google-oauth.md`, `docs/configuracion-meta-embedded-signup.md` |
+| Configuración a mano | `docs/configuracion-meta-embedded-signup.md` |
 | Probar sin pey | `docs/pruebas-modo-mock.md` |
 
 Los tipos de `src/lib/db/types.ts` se mantienen a mano. Si cambias una columna, actualiza ese archivo y agrega una migración nueva; no reescribas `0001_init.sql`.

@@ -27,7 +27,7 @@ function byCategory(dishes: MenuImageData["dishes"]) {
   return [...groups.entries()];
 }
 
-/** The menu image customers receive on WhatsApp: 1080 x 1350, grouped by category. */
+/** The menu image customers receive on WhatsApp: 1080 x 1350, grouped by category. Colors match docs/design.md (Satori cannot read the CSS variables). */
 export function renderMenuImage(data: MenuImageData): ImageResponse {
   const groups = byCategory(data.dishes);
   // Long menus get smaller type so every dish and price stays on the image.
@@ -42,10 +42,10 @@ export function renderMenuImage(data: MenuImageData): ImageResponse {
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          backgroundColor: "#FFF7ED",
+          backgroundColor: "#F7F1E8",
           padding: 56,
           fontFamily: "sans-serif",
-          color: "#431407",
+          color: "#2C1810",
         }}
       >
         <div
@@ -53,8 +53,8 @@ export function renderMenuImage(data: MenuImageData): ImageResponse {
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            backgroundColor: "#C2410C",
-            color: "#FFF7ED",
+            backgroundColor: "#6F2C16",
+            color: "#FFFCF7",
             borderRadius: 32,
             padding: "36px 32px",
           }}
@@ -74,9 +74,9 @@ export function renderMenuImage(data: MenuImageData): ImageResponse {
                   display: "flex",
                   fontSize: Math.round(dishSize * 0.8),
                   fontWeight: 700,
-                  color: "#C2410C",
+                  color: "#8C3A1E",
                   letterSpacing: 2,
-                  borderBottom: "3px solid #FDBA74",
+                  borderBottom: "3px solid #E4D3C1",
                   paddingBottom: 6,
                 }}
               >
@@ -103,7 +103,7 @@ export function renderMenuImage(data: MenuImageData): ImageResponse {
           ))}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "center", fontSize: 28, color: "#9A3412" }}>
+        <div style={{ display: "flex", justifyContent: "center", fontSize: 28, color: "#6F2C16" }}>
           Pide por este chat y paga con CoDi desde la app de tu banco
         </div>
       </div>
