@@ -23,7 +23,7 @@ export function LoginForm() {
       setBusy(false);
       return;
     }
-    router.replace("/");
+    router.replace("/pedidos");
     router.refresh();
   }
 
