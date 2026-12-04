@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { menus } from "@/lib/menu";
 import { orders } from "@/lib/orders";
 import { sendImage, sendText } from "@/lib/whatsapp/client";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
@@ -13,6 +14,7 @@ let handler: ((msg: InboundMessage) => Promise<void>) | undefined;
 export function handleInbound(msg: InboundMessage): Promise<void> {
   handler ??= createInboundHandler({
     repo: supabaseBotRepo(),
+    currentMenu: (restaurantId) => menus().currentMenu(restaurantId),
     reconcileExpired: (restaurantId) => orders().reconcileExpired(restaurantId),
     runAgent: (ctx) => runAgent(ctx, { llm: claudeLlm(), orders: orders() }),
     wa: { sendText, sendImage },

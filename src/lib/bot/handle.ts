@@ -1,6 +1,5 @@
 import type { sendImage, sendText } from "@/lib/whatsapp/client";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
-import { businessDay } from "@/lib/domain/time";
 import type { AgentContext, MenuForBot } from "./agent";
 
 export const ONLY_TEXT_REPLY = "Por ahora solo puedo leer mensajes de texto. Escríbeme tu pedido y con gusto lo tomo.";
@@ -16,7 +15,6 @@ export type BotRepo = {
   resolve(
     msg: InboundMessage,
   ): Promise<{ restaurant: { id: string; name: string; waPhoneNumberId: string }; customerId: string } | null>;
-  loadPublishedMenu(restaurantId: string, businessDay: string): Promise<MenuForBot | null>;
   /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
   countRecentInbound(customerId: string, since: Date, exceptWaMessageId: string): Promise<number>;
   /** The last `limit` messages of the conversation, oldest first. */
@@ -32,6 +30,8 @@ export type BotRepo = {
 
 export type BotDeps = {
   repo: BotRepo;
+  /** Today's published menu of the restaurant, if any. */
+  currentMenu: (restaurantId: string) => Promise<MenuForBot | null>;
   reconcileExpired: (restaurantId: string) => Promise<number>;
   runAgent: (ctx: AgentContext) => Promise<{ reply: string }>;
   wa: { sendText: typeof sendText; sendImage: typeof sendImage };
@@ -62,7 +62,7 @@ export function createInboundHandler(deps: BotDeps) {
 
     if (msg.kind !== "text") return say(ONLY_TEXT_REPLY);
 
-    const menu = await repo.loadPublishedMenu(restaurant.id, businessDay(now()));
+    const menu = await deps.currentMenu(restaurant.id);
     if (!menu) return say(NO_MENU_REPLY);
 
     if (menu.imageUrl) {
