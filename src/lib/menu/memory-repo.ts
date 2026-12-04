@@ -43,6 +43,17 @@ export function memoryMenuRepo() {
       const dish = dishes.find((d) => d.id === dishId);
       return dish ? find(dish.menuId) : null;
     },
+    async getDish(dishId) {
+      return dishes.find((d) => d.id === dishId) ?? null;
+    },
+    async latestMenu(restaurantId) {
+      const menu = menus.findLast((m) => m.restaurantId === restaurantId && m.status !== "archived");
+      if (!menu) return null;
+      return {
+        menu,
+        dishes: dishes.filter((d) => d.menuId === menu.id).sort((a, b) => a.position - b.position),
+      };
+    },
     async countAvailableDishes(menuId) {
       return dishes.filter((d) => d.menuId === menuId && d.available).length;
     },
