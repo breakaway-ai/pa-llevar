@@ -79,6 +79,43 @@ export function parseInbound(payload: unknown): InboundMessage[] {
 
 export type SaveResult = "saved" | "duplicate" | "unknown_restaurant";
 
+/** A message the owner sent from the WhatsApp Business app (smb_message_echoes). */
+export type OwnerEcho = {
+  phoneNumberId: string;
+  wabaId: string | null;
+  /** Who they wrote to. Replies from the customer still arrive with this id. */
+  customerWaId: string;
+  waMessageId: string;
+  kind: InboundMessage["kind"];
+  text: string | null;
+};
+
+/**
+ * Messages the business sent from the WhatsApp app. They are not customer
+ * messages: `parseInbound` ignores them, and the bot must not answer them.
+ */
+export function parseOwnerEchoes(payload: unknown): OwnerEcho[] {
+  const out: OwnerEcho[] = [];
+  for (const entry of arr(obj(payload).entry)) {
+    const wabaId = str(obj(entry).id);
+    for (const change of arr(obj(entry).changes)) {
+      const rawChange = obj(change);
+      if (rawChange.field !== "smb_message_echoes") continue;
+      const value = obj(rawChange.value);
+      const phoneNumberId = str(obj(value.metadata).phone_number_id);
+      if (!phoneNumberId) continue;
+      for (const raw of arr(value.message_echoes)) {
+        const message = obj(raw);
+        const customerWaId = str(message.to) ?? str(message.to_user_id);
+        const waMessageId = str(message.id);
+        if (!customerWaId || !waMessageId) continue;
+        out.push({ phoneNumberId, wabaId, customerWaId, waMessageId, ...classify(message) });
+      }
+    }
+  }
+  return out;
+}
+
 export type WhatsAppWebhookDeps = {
   /** Stores the message and its customer. "duplicate" when this waMessageId was already stored. */
   save: (msg: InboundMessage) => Promise<SaveResult>;
@@ -86,6 +123,8 @@ export type WhatsAppWebhookDeps = {
   handle: (msg: InboundMessage) => Promise<void>;
   /** Schedules work to run after the response (`after` from next/server in production). */
   defer: (work: () => Promise<void>) => void;
+  /** Stores the owner's manual reply and pauses the bot for that customer. */
+  onOwnerEcho: (echo: OwnerEcho) => Promise<void>;
 };
 
 /** Builds the GET (verification) and POST (messages) handlers of the WhatsApp webhook route. */
@@ -115,6 +154,9 @@ export function createWhatsAppHandlers(deps: WhatsAppWebhookDeps) {
     try {
       for (const msg of parseInbound(payload)) {
         if ((await deps.save(msg)) === "saved") fresh.push(msg);
+      }
+      for (const echo of parseOwnerEchoes(payload)) {
+        await deps.onOwnerEcho(echo);
       }
     } catch (err) {
       console.error("[whatsapp] no se pudo guardar un mensaje entrante", err);

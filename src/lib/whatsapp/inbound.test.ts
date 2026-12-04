@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { createWhatsAppHandlers, parseInbound, type InboundMessage, type SaveResult } from "./inbound";
+import { createWhatsAppHandlers, parseInbound, parseOwnerEchoes, type InboundMessage, type SaveResult } from "./inbound";
 import textFixture from "./fixtures/text.json";
 import audioFixture from "./fixtures/audio.json";
 import imageFixture from "./fixtures/image.json";
 import statusFixture from "./fixtures/status.json";
+import echoFixture from "./fixtures/echo.json";
 
 describe("parseInbound", () => {
   it("reads a text message with its sender", () => {
@@ -58,6 +59,20 @@ describe("parseInbound", () => {
     expect(parseInbound(payload("sticker"))).toHaveLength(1);
   });
 
+  it("does not treat an owner echo as a customer message", () => {
+    expect(parseInbound(echoFixture)).toEqual([]);
+    expect(parseOwnerEchoes(echoFixture)).toEqual([
+      {
+        phoneNumberId: "PNID1",
+        wabaId: "100000000000001",
+        customerWaId: "5215512345678",
+        waMessageId: "wamid.ECHO1",
+        kind: "text",
+        text: "Ya voy, son dos de mole",
+      },
+    ]);
+  });
+
   it("survives payloads that are not what Meta documents", () => {
     expect(parseInbound(null)).toEqual([]);
     expect(parseInbound("hola")).toEqual([]);
@@ -74,13 +89,15 @@ function setup() {
     return "saved";
   });
   const handle = vi.fn(async () => {});
+  const onOwnerEcho = vi.fn(async () => {});
   const deferred: Promise<unknown>[] = [];
   const handlers = createWhatsAppHandlers({
     save,
     handle,
+    onOwnerEcho,
     defer: (work) => void deferred.push(work()),
   });
-  return { ...handlers, save, handle, flush: () => Promise.all(deferred) };
+  return { ...handlers, save, handle, onOwnerEcho, flush: () => Promise.all(deferred) };
 }
 
 function post(payload: unknown, signature?: string | null) {
@@ -156,6 +173,21 @@ describe("inbound messages (POST)", () => {
     await flush();
     expect(res.status).toBe(200);
     expect(handle).not.toHaveBeenCalled();
+  });
+
+  it("pauses on an owner echo and does not run the bot", async () => {
+    const { POST, handle, onOwnerEcho, flush } = setup();
+    const res = await POST(post(echoFixture));
+    await flush();
+    expect(res.status).toBe(200);
+    expect(handle).not.toHaveBeenCalled();
+    expect(onOwnerEcho).toHaveBeenCalledWith(expect.objectContaining({ waMessageId: "wamid.ECHO1" }));
+  });
+
+  it("answers 500 when the owner echo could not be saved, so Meta retries", async () => {
+    const { POST, onOwnerEcho } = setup();
+    onOwnerEcho.mockRejectedValueOnce(new Error("db down"));
+    expect((await POST(post(echoFixture))).status).toBe(500);
   });
 
   it("answers 200 to delivery statuses without doing work", async () => {

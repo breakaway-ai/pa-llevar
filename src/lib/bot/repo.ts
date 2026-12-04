@@ -64,14 +64,29 @@ export function supabaseBotRepo(): BotRepo {
     async history(customerId, limit) {
       const { data, error } = await db
         .from("messages")
-        .select("direction, body")
+        .select("direction, body, actor")
         .eq("customer_id", customerId)
         .order("created_at", { ascending: false })
         .limit(limit);
       if (error) fail("No se pudo leer la conversación", error);
       return data
         .reverse()
-        .map((m) => ({ role: m.direction === "in" ? ("user" as const) : ("assistant" as const), text: m.body }));
+        .map((m) => ({
+          role: m.direction === "in" ? ("user" as const) : ("assistant" as const),
+          text: m.actor === "owner" ? `[La dueña contestó por WhatsApp]: ${m.body}` : m.body,
+        }));
+    },
+
+    async isPaused(customerId, now) {
+      const { data, error } = await db
+        .from("customers")
+        .select("bot_paused_manual, bot_paused_until")
+        .eq("id", customerId)
+        .maybeSingle();
+      if (error) fail("No se pudo leer la pausa del bot", error);
+      if (!data) return false;
+      if (data.bot_paused_manual) return true;
+      return !!data.bot_paused_until && new Date(data.bot_paused_until).getTime() > now.getTime();
     },
 
     async saveOutbound(p) {
@@ -79,6 +94,7 @@ export function supabaseBotRepo(): BotRepo {
         restaurant_id: p.restaurantId,
         customer_id: p.customerId,
         direction: "out",
+        actor: "bot",
         kind: p.kind,
         body: p.body,
         wa_message_id: p.waMessageId,

@@ -5,8 +5,11 @@ import { NextResponse, type NextRequest } from "next/server";
  * Keeps the Supabase session cookies fresh and sends visitors without a session
  * to /login. Authorization itself happens in requireRestaurant().
  */
-/** Pages anyone can open: the landing, the privacy notice and the sign-in form. */
-const PUBLIC_PATHS = ["/", "/privacidad", "/login"];
+/**
+ * Pages anyone can open. The OAuth callback has to run before a session exists,
+ * so it must not be sent back to /login.
+ */
+const PUBLIC_PATHS = ["/", "/privacidad", "/login", "/auth/callback"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

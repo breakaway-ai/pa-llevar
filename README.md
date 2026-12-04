@@ -42,6 +42,8 @@ npm run typecheck
 
 Requiere Node.js 22 o superior.
 
+Lo que se agregó después del MVP (cobro simulado, WhatsApp de cada fonda, pausa del bot, Google y onboarding) está en [docs/para-santiago.md](docs/para-santiago.md).
+
 ## Configuración
 
 1. **Supabase**: aplica `supabase/migrations` y crea un usuario en Authentication. Liga el usuario a su restaurante con una fila en `memberships`.

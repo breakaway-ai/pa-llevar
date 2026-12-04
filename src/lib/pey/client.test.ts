@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPush, createQr, getTransaction, PeyError } from "./client";
+import { createPush, createQr, getTransaction, MOCK_QR_PNG_BASE64, PeyError } from "./client";
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn(async () => new Response(JSON.stringify(body), { status }));
@@ -50,6 +50,25 @@ describe("createPush", () => {
       bankAccountId: "BANK1",
     });
     expect(lastCall(fn).body.bankAccountId).toBe("BANK1");
+  });
+
+  it("invents a charge and does not call pey in mock mode", async () => {
+    process.env.PEY_MODE = "mock";
+    try {
+      const fn = mockFetch(500, {});
+      const result = await createPush({
+        amountCents: 100,
+        phone10: "5512345678",
+        concept: "c",
+        numRef: "1",
+        metadata: {},
+      });
+      expect(fn).not.toHaveBeenCalled();
+      expect(result.transactionId).toMatch(/^mock_pn_/);
+      expect(result.codiId).toBe(result.transactionId);
+    } finally {
+      delete process.env.PEY_MODE;
+    }
   });
 
   it("throws PeyError with the API error type", async () => {
@@ -103,6 +122,21 @@ describe("createQr", () => {
     mockFetch(201, { id: "Q1", qrString: "{}", qrImage: null });
     const result = await createQr({ amountCents: 100, concept: "c", numRef: "9", metadata: {} });
     expect(result.qrImageBase64).toBeNull();
+  });
+});
+
+describe("createQr mock", () => {
+  it("returns a tiny PNG without calling pey", async () => {
+    process.env.PEY_MODE = "mock";
+    try {
+      const fn = mockFetch(500, {});
+      const result = await createQr({ amountCents: 100, concept: "c", numRef: "1", metadata: {} });
+      expect(fn).not.toHaveBeenCalled();
+      expect(result.qrId).toMatch(/^mock_qr_/);
+      expect(result.qrImageBase64).toBe(MOCK_QR_PNG_BASE64);
+    } finally {
+      delete process.env.PEY_MODE;
+    }
   });
 });
 

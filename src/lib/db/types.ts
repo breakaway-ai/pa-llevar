@@ -21,7 +21,20 @@ export type RestaurantRow = Base & {
   name: string;
   wa_phone_number_id: string | null;
   pey_bank_account_id: string | null;
+  wa_waba_id: string | null;
+  wa_display_phone: string | null;
+  wa_connected_at: string | null;
 };
+export type WhatsAppCredentialRow = {
+  restaurant_id: string;
+  created_at: string;
+  updated_at: string;
+  access_token: string;
+  webhook_override_at: string | null;
+  webhook_error: string | null;
+};
+export type BotPauseReason = "owner_reply" | "panel";
+export type MessageActor = "customer" | "bot" | "owner";
 export type MembershipRow = Base & { user_id: string; restaurant_id: string };
 export type MenuRow = Base & {
   restaurant_id: string;
@@ -45,6 +58,9 @@ export type CustomerRow = Base & {
   wa_id: string;
   phone10: string | null;
   name: string | null;
+  bot_paused_manual: boolean;
+  bot_paused_until: string | null;
+  bot_pause_reason: BotPauseReason | null;
 };
 export type MessageRow = Base & {
   restaurant_id: string;
@@ -53,6 +69,7 @@ export type MessageRow = Base & {
   kind: string;
   body: string;
   wa_message_id: string | null;
+  actor: MessageActor | null;
 };
 export type OrderRow = Base & {
   restaurant_id: string;
@@ -96,12 +113,22 @@ type Auto = "id" | "created_at";
 export type Database = {
   public: {
     Tables: {
-      restaurants: Table<RestaurantRow, Auto | "wa_phone_number_id" | "pey_bank_account_id">;
+      restaurants: Table<
+        RestaurantRow,
+        Auto | "wa_phone_number_id" | "pey_bank_account_id" | "wa_waba_id" | "wa_display_phone" | "wa_connected_at"
+      >;
+      whatsapp_credentials: Table<
+        WhatsAppCredentialRow,
+        "created_at" | "updated_at" | "webhook_override_at" | "webhook_error"
+      >;
       memberships: Table<MembershipRow, Auto>;
       menus: Table<MenuRow, Auto | "status" | "photo_path" | "image_url">;
       dishes: Table<DishRow, Auto | "description" | "emoji" | "category" | "available" | "position">;
-      customers: Table<CustomerRow, Auto | "phone10" | "name">;
-      messages: Table<MessageRow, Auto | "kind" | "body" | "wa_message_id">;
+      customers: Table<
+        CustomerRow,
+        Auto | "phone10" | "name" | "bot_paused_manual" | "bot_paused_until" | "bot_pause_reason"
+      >;
+      messages: Table<MessageRow, Auto | "kind" | "body" | "wa_message_id" | "actor">;
       orders: Table<OrderRow, Auto | "service" | "table_label" | "status" | "total_cents" | "paid_at">;
       order_items: Table<OrderItemRow, Auto | "dish_id" | "notes">;
       charges: Table<ChargeRow, Auto | "pey_transaction_id" | "pey_qr_id" | "status" | "paid_at">;

@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/conversaciones", label: "Chats", icon: "💬" },
   { href: "/ventas", label: "Ventas", icon: "💰" },
   { href: "/clientes", label: "Clientes", icon: "👥" },
+  { href: "/whatsapp", label: "WhatsApp", icon: "📱" },
 ];
 
 export function PanelNav() {
