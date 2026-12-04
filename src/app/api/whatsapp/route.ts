@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { handleInbound } from "@/lib/bot/handle";
+import { handleInbound } from "@/lib/bot";
 import { createWhatsAppHandlers } from "@/lib/whatsapp/inbound";
 import { saveInbound } from "@/lib/whatsapp/repo";
 

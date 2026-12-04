@@ -1,0 +1,145 @@
+import { describe, expect, it, vi } from "vitest";
+import type { InboundMessage } from "@/lib/whatsapp/inbound";
+import type { MenuForBot } from "./agent";
+import { createInboundHandler, type BotDeps, type BotRepo } from "./handle";
+
+const menu: MenuForBot = {
+  menuId: "menu-1",
+  imageUrl: "https://storage.test/menus/menu-1.png",
+  dishes: [{ id: "dish-torta", name: "Torta", description: "", priceCents: 6000, available: true }],
+};
+
+const msg = (over: Partial<InboundMessage> = {}): InboundMessage => ({
+  phoneNumberId: "PNID1",
+  waId: "5215512345678",
+  profileName: "Ana",
+  waMessageId: "wamid.IN1",
+  kind: "text",
+  text: "Hola",
+  ...over,
+});
+
+function setup(opts: { menu?: MenuForBot | null; recentInbound?: number } = {}) {
+  const sent: { kind: "text" | "image"; body: string; url?: string }[] = [];
+  const saved: { kind: string; body: string }[] = [];
+  const repo: BotRepo = {
+    resolve: vi.fn(async () => ({
+      restaurant: { id: "rest-1", name: "Fonda Doña Mary", waPhoneNumberId: "PNID1" },
+      customerId: "cust-1",
+    })),
+    loadPublishedMenu: vi.fn(async () => (opts.menu === undefined ? menu : opts.menu)),
+    countRecentInbound: vi.fn(async () => opts.recentInbound ?? 0),
+    history: vi.fn(async () => [{ role: "user" as const, text: "Hola" }]),
+    saveOutbound: vi.fn(async (p) => {
+      saved.push({ kind: p.kind, body: p.body });
+    }),
+  };
+  let n = 0;
+  const deps = {
+    repo,
+    reconcileExpired: vi.fn<BotDeps["reconcileExpired"]>(async () => 0),
+    runAgent: vi.fn<BotDeps["runAgent"]>(async () => ({ reply: "¡Hola! ¿Qué te sirvo hoy?" })),
+    wa: {
+      sendText: vi.fn<BotDeps["wa"]["sendText"]>(async (_pn, _to, body) => {
+        sent.push({ kind: "text", body });
+        return { waMessageId: `wamid.OUT${++n}` };
+      }),
+      sendImage: vi.fn<BotDeps["wa"]["sendImage"]>(async (_pn, _to, url, caption) => {
+        sent.push({ kind: "image", body: caption ?? "", url });
+        return { waMessageId: `wamid.OUT${++n}` };
+      }),
+    },
+    demo: false,
+    now: () => new Date("2026-12-05T19:00:00Z"),
+  } satisfies BotDeps;
+  return { handle: createInboundHandler(deps), deps, repo, sent, saved };
+}
+
+describe("handleInbound", () => {
+  it("asks for text when the message is audio, without calling the model", async () => {
+    const s = setup();
+    await s.handle(msg({ kind: "audio", text: null }));
+    expect(s.sent).toEqual([
+      { kind: "text", body: "Por ahora solo puedo leer mensajes de texto. Escríbeme tu pedido y con gusto lo tomo." },
+    ]);
+    expect(s.deps.runAgent).not.toHaveBeenCalled();
+    expect(s.saved).toHaveLength(1);
+  });
+
+  it("says the menu is not ready when none is published, without calling the model", async () => {
+    const s = setup({ menu: null });
+    await s.handle(msg());
+    expect(s.sent).toEqual([
+      { kind: "text", body: "Hola, el menú de hoy todavía no está listo. Escríbenos en un ratito." },
+    ]);
+    expect(s.deps.runAgent).not.toHaveBeenCalled();
+  });
+
+  it("greets a new conversation with the menu image, then the answer", async () => {
+    const s = setup();
+    await s.handle(msg());
+    expect(s.sent).toEqual([
+      { kind: "image", body: "Este es el menú de hoy en Fonda Doña Mary", url: menu.imageUrl },
+      { kind: "text", body: "¡Hola! ¿Qué te sirvo hoy?" },
+    ]);
+    expect(s.saved.map((m) => m.kind)).toEqual(["image", "text"]);
+    expect(s.repo.countRecentInbound).toHaveBeenCalledWith(
+      "cust-1",
+      new Date("2026-12-05T13:00:00Z"),
+      "wamid.IN1",
+    );
+    expect(s.deps.runAgent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        restaurant: { id: "rest-1", name: "Fonda Doña Mary" },
+        customerId: "cust-1",
+        menu,
+        history: [{ role: "user", text: "Hola" }],
+        demo: false,
+      }),
+    );
+    expect(s.repo.history).toHaveBeenCalledWith("cust-1", 20);
+  });
+
+  it("does not resend the menu image in an ongoing conversation", async () => {
+    const s = setup({ recentInbound: 1 });
+    await s.handle(msg());
+    expect(s.sent.map((m) => m.kind)).toEqual(["text"]);
+  });
+
+  it("skips the image when the menu has none", async () => {
+    const s = setup({ menu: { ...menu, imageUrl: null } });
+    await s.handle(msg());
+    expect(s.sent.map((m) => m.kind)).toEqual(["text"]);
+  });
+
+  it("apologises when the agent fails", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockRejectedValueOnce(new Error("llm down"));
+    await s.handle(msg());
+    expect(s.sent).toEqual([
+      { kind: "text", body: "Tuve un problema para tomar tu pedido. ¿Me lo repites, por favor?" },
+    ]);
+  });
+
+  it("reconciles expired charges first, and carries on if that fails", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.reconcileExpired.mockRejectedValueOnce(new Error("pey down"));
+    await s.handle(msg());
+    expect(s.deps.reconcileExpired).toHaveBeenCalledWith("rest-1");
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("still answers when the menu image cannot be sent", async () => {
+    const s = setup();
+    s.deps.wa.sendImage.mockRejectedValueOnce(new Error("meta 400"));
+    await s.handle(msg());
+    expect(s.sent).toEqual([{ kind: "text", body: "¡Hola! ¿Qué te sirvo hoy?" }]);
+  });
+
+  it("does nothing for a number that is not a restaurant", async () => {
+    const s = setup();
+    vi.mocked(s.repo.resolve).mockResolvedValueOnce(null);
+    await s.handle(msg());
+    expect(s.sent).toEqual([]);
+  });
+});

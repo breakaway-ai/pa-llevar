@@ -7,7 +7,7 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: required,
   SUPABASE_SERVICE_ROLE_KEY: required,
   ANTHROPIC_API_KEY: required,
-  ANTHROPIC_MODEL: z.string().min(1).default("claude-sonnet-5-5"),
+  ANTHROPIC_MODEL: z.string().min(1).default("claude-opus-5-5"),
   PEY_API_KEY: required,
   PEY_WEBHOOK_SECRET: required,
   WHATSAPP_TOKEN: required,

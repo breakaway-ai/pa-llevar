@@ -1,0 +1,22 @@
+import { env } from "@/lib/env";
+import { orders } from "@/lib/orders";
+import { sendImage, sendText } from "@/lib/whatsapp/client";
+import type { InboundMessage } from "@/lib/whatsapp/inbound";
+import { runAgent } from "./agent";
+import { createInboundHandler } from "./handle";
+import { claudeLlm } from "./llm";
+import { supabaseBotRepo } from "./repo";
+
+let handler: ((msg: InboundMessage) => Promise<void>) | undefined;
+
+/** The bot wired to Supabase, Claude, pey and WhatsApp. Server only. */
+export function handleInbound(msg: InboundMessage): Promise<void> {
+  handler ??= createInboundHandler({
+    repo: supabaseBotRepo(),
+    reconcileExpired: (restaurantId) => orders().reconcileExpired(restaurantId),
+    runAgent: (ctx) => runAgent(ctx, { llm: claudeLlm(), orders: orders() }),
+    wa: { sendText, sendImage },
+    demo: env.DEMO_CHARGE_CENTS !== undefined,
+  });
+  return handler(msg);
+}
