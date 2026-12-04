@@ -19,6 +19,17 @@ export type DishPatch = Partial<{
   available: boolean;
 }>;
 
+export type EditableDish = {
+  id: string;
+  menuId: string;
+  name: string;
+  description: string;
+  emoji: string;
+  category: string;
+  priceCents: number;
+  available: boolean;
+};
+
 /** What the menu image shows. */
 export type MenuImageData = {
   restaurantName: string;
@@ -37,6 +48,9 @@ export type MenuRepo = {
   getMenu(menuId: string): Promise<Menu | null>;
   /** The menu a dish belongs to, or null when the dish does not exist. */
   menuOfDish(dishId: string): Promise<Menu | null>;
+  getDish(dishId: string): Promise<EditableDish | null>;
+  /** The restaurant's newest menu that is not archived, with all its dishes in order. */
+  latestMenu(restaurantId: string): Promise<{ menu: Menu; dishes: EditableDish[] } | null>;
   countAvailableDishes(menuId: string): Promise<number>;
   updateDish(dishId: string, patch: DishPatch): Promise<void>;
   addDish(menuId: string, dish: ExtractedDish): Promise<{ dishId: string }>;

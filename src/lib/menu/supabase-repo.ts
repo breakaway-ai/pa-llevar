@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/db/admin";
-import type { MenuRow } from "@/lib/db/types";
-import type { Menu, MenuRepo } from "./repo";
+import type { DishRow, MenuRow } from "@/lib/db/types";
+import type { EditableDish, Menu, MenuRepo } from "./repo";
 
 const BUCKET = "menus";
 
@@ -15,6 +15,19 @@ function toMenu(row: MenuRow): Menu {
     businessDay: row.business_day,
     status: row.status,
     imageUrl: row.image_url,
+  };
+}
+
+function toDish(row: DishRow): EditableDish {
+  return {
+    id: row.id,
+    menuId: row.menu_id,
+    name: row.name,
+    description: row.description,
+    emoji: row.emoji,
+    category: row.category,
+    priceCents: row.price_cents,
+    available: row.available,
   };
 }
 
@@ -57,6 +70,28 @@ export function supabaseMenuRepo(): MenuRepo {
       const { data, error } = await db.from("dishes").select("menu_id").eq("id", dishId).maybeSingle();
       if (error) fail("No se pudo leer el platillo", error);
       return data ? getMenu(data.menu_id) : null;
+    },
+
+    async getDish(dishId) {
+      const { data, error } = await db.from("dishes").select("*").eq("id", dishId).maybeSingle();
+      if (error) fail("No se pudo leer el platillo", error);
+      return data ? toDish(data) : null;
+    },
+
+    async latestMenu(restaurantId) {
+      const menu = await db
+        .from("menus")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .neq("status", "archived")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (menu.error) fail("No se pudo leer el menú", menu.error);
+      if (!menu.data) return null;
+      const dishes = await db.from("dishes").select("*").eq("menu_id", menu.data.id).order("position");
+      if (dishes.error) fail("No se pudieron leer los platillos", dishes.error);
+      return { menu: toMenu(menu.data), dishes: dishes.data.map(toDish) };
     },
 
     async countAvailableDishes(menuId) {
