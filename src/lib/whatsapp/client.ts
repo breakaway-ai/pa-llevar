@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { env } from "@/lib/env";
+import { metaAppSecret, requireWhatsAppToken, whatsAppGraphVersion } from "@/lib/env";
 
 export class WhatsAppError extends Error {
   readonly status: number;
@@ -17,12 +17,13 @@ async function sendMessage(
   phoneNumberId: string,
   toWaId: string,
   content: Record<string, unknown>,
+  token?: string,
 ): Promise<{ waMessageId: string }> {
   const res = await fetch(
-    `https://graph.facebook.com/${env.WHATSAPP_GRAPH_VERSION}/${encodeURIComponent(phoneNumberId)}/messages`,
+    `https://graph.facebook.com/${whatsAppGraphVersion()}/${encodeURIComponent(phoneNumberId)}/messages`,
     {
       method: "POST",
-      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token ?? requireWhatsAppToken()}`, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", to: toWaId, ...content }),
       cache: "no-store",
       // A hung call must fail well inside the function's time limit.
@@ -44,22 +45,24 @@ async function sendMessage(
   return { waMessageId };
 }
 
-export function sendText(phoneNumberId: string, toWaId: string, body: string) {
-  return sendMessage(phoneNumberId, toWaId, { type: "text", text: { body } });
+export function sendText(phoneNumberId: string, toWaId: string, body: string, token?: string) {
+  return sendMessage(phoneNumberId, toWaId, { type: "text", text: { body } }, token);
 }
 
 /** Sends an image by public URL. Meta downloads it, so the URL must be reachable from the internet. */
-export function sendImage(phoneNumberId: string, toWaId: string, imageUrl: string, caption?: string) {
-  return sendMessage(phoneNumberId, toWaId, {
-    type: "image",
-    image: { link: imageUrl, ...(caption ? { caption } : {}) },
-  });
+export function sendImage(phoneNumberId: string, toWaId: string, imageUrl: string, caption?: string, token?: string) {
+  return sendMessage(
+    phoneNumberId,
+    toWaId,
+    { type: "image", image: { link: imageUrl, ...(caption ? { caption } : {}) } },
+    token,
+  );
 }
 
 /** Checks Meta's `X-Hub-Signature-256: sha256=<hex>` header against the raw request body. */
 export function verifyMetaSignature(rawBody: string, signatureHeader: string | null): boolean {
   if (!signatureHeader?.startsWith("sha256=")) return false;
   const given = Buffer.from(signatureHeader.slice("sha256=".length), "hex");
-  const expected = createHmac("sha256", env.WHATSAPP_APP_SECRET).update(rawBody, "utf8").digest();
+  const expected = createHmac("sha256", metaAppSecret()).update(rawBody, "utf8").digest();
   return given.length === expected.length && timingSafeEqual(given, expected);
 }

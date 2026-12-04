@@ -1,7 +1,7 @@
 import { env } from "@/lib/env";
 import { menus } from "@/lib/menu";
 import { orders } from "@/lib/orders";
-import { sendImage, sendText } from "@/lib/whatsapp/client";
+import { sendImageForRestaurant, sendTextForRestaurant } from "@/lib/whatsapp/send";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
 import { runAgent } from "./agent";
 import { createInboundHandler } from "./handle";
@@ -17,7 +17,7 @@ export function handleInbound(msg: InboundMessage): Promise<void> {
     currentMenu: (restaurantId) => menus().currentMenu(restaurantId),
     reconcileExpired: (restaurantId) => orders().reconcileExpired(restaurantId),
     runAgent: (ctx) => runAgent(ctx, { llm: claudeLlm(), orders: orders() }),
-    wa: { sendText, sendImage },
+    wa: { sendText: sendTextForRestaurant, sendImage: sendImageForRestaurant },
     demo: env.DEMO_CHARGE_CENTS !== undefined,
     demoChargeCents: env.DEMO_CHARGE_CENTS,
   });

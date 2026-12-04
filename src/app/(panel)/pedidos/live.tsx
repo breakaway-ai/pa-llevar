@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import type { BoardOrder } from "@/lib/panel/queries";
 import { OrderCard } from "../order-card";
 import { useLiveRefresh } from "../use-live-refresh";
-import { markDelivered, reconcile } from "./actions";
+import { markDelivered, reconcile, simulateCodiPayment } from "./actions";
 
 const RECONCILE_EVERY_MS = 30_000;
 
@@ -27,7 +27,15 @@ function chime(audio: AudioContext) {
   }
 }
 
-export function LiveOrders({ restaurantId, orders }: { restaurantId: string; orders: BoardOrder[] }) {
+export function LiveOrders({
+  restaurantId,
+  orders,
+  mockPay = false,
+}: {
+  restaurantId: string;
+  orders: BoardOrder[];
+  mockPay?: boolean;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +79,14 @@ export function LiveOrders({ restaurantId, orders }: { restaurantId: string; ord
     });
   }
 
+  function simulate(orderId: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await simulateCodiPayment(orderId);
+      if (!result.ok) setError(result.error);
+    });
+  }
+
   const toPrepare = orders.filter((order) => order.status === "paid").length;
 
   return (
@@ -88,6 +104,12 @@ export function LiveOrders({ restaurantId, orders }: { restaurantId: string; ord
           🔔 Activar sonido de pago
         </button>
       )}
+
+      {mockPay ? (
+        <p className="rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          Modo de pago simulado. «Simular pago CoDi» confirma el cobro sin banco.
+        </p>
+      ) : null}
 
       {error ? (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
@@ -112,6 +134,16 @@ export function LiveOrders({ restaurantId, orders }: { restaurantId: string; ord
                     className="h-11 rounded-xl bg-green-700 px-4 font-semibold text-white disabled:opacity-60"
                   >
                     Marcar entregado
+                  </button>
+                ) : null}
+                {mockPay && order.status === "awaiting_payment" ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => simulate(order.id)}
+                    className="h-11 rounded-xl bg-amber-500 px-4 font-semibold text-amber-950 disabled:opacity-60"
+                  >
+                    Simular pago CoDi
                   </button>
                 ) : null}
               </OrderCard>

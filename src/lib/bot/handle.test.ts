@@ -24,6 +24,7 @@ function setup(
     menu?: MenuForBot | null;
     recentInbound?: number;
     latest?: boolean;
+    paused?: boolean;
     history?: { role: "user" | "assistant"; text: string }[];
   } = {},
 ) {
@@ -37,6 +38,7 @@ function setup(
     countRecentInbound: vi.fn(async () => opts.recentInbound ?? 0),
     history: vi.fn(async () => opts.history ?? [{ role: "user" as const, text: "Hola" }]),
     isLatestInbound: vi.fn(async () => opts.latest ?? true),
+    isPaused: vi.fn(async () => opts.paused ?? false),
     saveOutbound: vi.fn(async (p) => {
       saved.push({ kind: p.kind, body: p.body });
     }),
@@ -142,6 +144,14 @@ describe("handleInbound", () => {
     s.deps.wa.sendImage.mockRejectedValueOnce(new Error("meta 400"));
     await s.handle(msg());
     expect(s.sent).toEqual([{ kind: "text", body: "¡Hola! ¿Qué te sirvo hoy?" }]);
+  });
+
+  it("stays quiet while the owner has the conversation", async () => {
+    const s = setup({ paused: true });
+    await s.handle(msg());
+    expect(s.deps.runAgent).not.toHaveBeenCalled();
+    expect(s.sent).toEqual([]);
+    expect(s.deps.reconcileExpired).not.toHaveBeenCalled();
   });
 
   it("does nothing for a number that is not a restaurant", async () => {

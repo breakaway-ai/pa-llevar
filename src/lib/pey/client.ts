@@ -1,4 +1,4 @@
-import { env } from "@/lib/env";
+import { env, peyMode } from "@/lib/env";
 import { centsToPesos, pesosToCents } from "@/lib/domain/money";
 
 const BASE_URL = "https://api.pey.mx";
@@ -61,10 +61,18 @@ export type ChargeParams = {
   bankAccountId?: string;
 };
 
+/** 1×1 PNG so a mock QR still has an image the order flow can send. */
+export const MOCK_QR_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
 /** Sends a CoDi payment request to the payer's banking app. */
 export async function createPush(
   p: ChargeParams & { phone10: string },
 ): Promise<{ transactionId: string; codiId: string }> {
+  if (peyMode() === "mock") {
+    const transactionId = `mock_pn_${crypto.randomUUID()}`;
+    return { transactionId, codiId: transactionId };
+  }
   const res = await request<{ transactionId: string; codiId: string }>("POST", "/codi/pn", {
     amount: centsToPesos(p.amountCents),
     phoneNumber: p.phone10,
@@ -81,6 +89,9 @@ export async function createPush(
 export async function createQr(
   p: ChargeParams,
 ): Promise<{ qrId: string; qrImageBase64: string | null; qrString: string }> {
+  if (peyMode() === "mock") {
+    return { qrId: `mock_qr_${crypto.randomUUID()}`, qrImageBase64: MOCK_QR_PNG_BASE64, qrString: "mock-codi-qr" };
+  }
   const res = await request<{ id: string; qrString: string; qrImage?: string | null }>("POST", "/codi/qr", {
     amount: centsToPesos(p.amountCents),
     concept: p.concept,
@@ -94,6 +105,7 @@ export async function createQr(
 }
 
 export async function getTransaction(id: string): Promise<{ status: "PENDING" | "PAID"; amountCents: number }> {
+  if (peyMode() === "mock") return { status: "PENDING", amountCents: 0 };
   const res = await request<{ status: "PENDING" | "PAID"; amount: number }>(
     "GET",
     `/transaction/${encodeURIComponent(id)}`,

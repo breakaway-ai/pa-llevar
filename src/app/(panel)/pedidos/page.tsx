@@ -1,4 +1,5 @@
 import { requireRestaurant } from "@/lib/auth";
+import { peyMode } from "@/lib/env";
 import { todaysOrders } from "@/lib/panel/queries";
 import { LiveOrders } from "./live";
 
@@ -10,7 +11,7 @@ export default async function OrdersPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold text-orange-950">Pedidos de hoy</h1>
-      <LiveOrders restaurantId={restaurant.id} orders={orders} />
+      <LiveOrders restaurantId={restaurant.id} orders={orders} mockPay={peyMode() === "mock"} />
     </div>
   );
 }

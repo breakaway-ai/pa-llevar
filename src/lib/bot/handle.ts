@@ -21,6 +21,8 @@ export type BotRepo = {
   isLatestInbound(customerId: string, waMessageId: string): Promise<boolean>;
   /** The last `limit` messages of the conversation, oldest first. */
   history(customerId: string, limit: number): Promise<AgentContext["history"]>;
+  /** True when the owner took over this chat, from the panel or from WhatsApp. */
+  isPaused(customerId: string, now: Date): Promise<boolean>;
   saveOutbound(p: {
     restaurantId: string;
     customerId: string;
@@ -51,6 +53,7 @@ export function createInboundHandler(deps: BotDeps) {
     const who = await repo.resolve(msg);
     if (!who) return;
     const { restaurant, customerId } = who;
+    if (await repo.isPaused(customerId, now())) return;
 
     const say = async (body: string) => {
       const { waMessageId } = await wa.sendText(restaurant.waPhoneNumberId, msg.waId, body);

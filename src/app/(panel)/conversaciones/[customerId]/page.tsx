@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRestaurant } from "@/lib/auth";
 import { formatTime } from "@/lib/domain/time";
-import { getCustomer, isUuid, thread } from "@/lib/panel/queries";
+import { conversationPause, getCustomer, isUuid, thread } from "@/lib/panel/queries";
 import { LiveRefresh } from "../../live-refresh";
+import { PauseButton } from "./pause-button";
 import { ScrollToEnd } from "./scroll-to-end";
 
 export const metadata = { title: "Chat · Pa' llevar" };
@@ -14,7 +15,18 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
   if (!isUuid(customerId)) notFound();
   const customer = await getCustomer(restaurant.id, customerId);
   if (!customer) notFound();
-  const messages = await thread(restaurant.id, customerId);
+  const [messages, pause] = await Promise.all([
+    thread(restaurant.id, customerId),
+    conversationPause(restaurant.id, customerId),
+  ]);
+  const paused = pause?.paused ?? false;
+  const pauseNote = !paused
+    ? "El bot contesta solo."
+    : pause?.manual
+      ? "Pausado por ti. El bot no contesta hasta que lo reanudes."
+      : pause?.until
+        ? `Pausado porque contestaste desde WhatsApp. Se reanuda a las ${formatTime(pause.until)}.`
+        : "El bot está en pausa.";
 
   return (
     <div className="flex flex-col gap-3">
@@ -32,6 +44,14 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
           Ver pedidos
         </Link>
       </header>
+      <div
+        className={`flex items-center justify-between gap-3 rounded-2xl px-3 py-2 ${
+          paused ? "bg-amber-100 text-amber-950" : "bg-white text-stone-600"
+        }`}
+      >
+        <p className="text-sm">{pauseNote}</p>
+        <PauseButton customerId={customer.id} paused={paused} />
+      </div>
       <LiveRefresh table="messages" filter={`customer_id=eq.${customer.id}`} />
       <ol className="flex flex-col gap-2">
         {messages.map((m) => (
@@ -41,7 +61,8 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
               m.direction === "out" ? "self-end bg-green-100" : "self-start bg-white"
             }`}
           >
-            <span className="sr-only">{m.direction === "out" ? "Bot: " : "Cliente: "}</span>
+            <span className="sr-only">{m.actor === "owner" ? "Tú: " : m.direction === "out" ? "Bot: " : "Cliente: "}</span>
+            {m.actor === "owner" ? <p className="text-xs font-semibold text-green-800">Tú</p> : null}
             <p className="whitespace-pre-wrap break-words">
               {m.kind === "image" ? "📷 " : ""}
               {m.body || (m.kind === "text" ? "" : "Mensaje sin texto")}
@@ -50,7 +71,9 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
           </li>
         ))}
       </ol>
-      <p className="text-center text-xs text-stone-500">Solo lectura. El bot contesta por ti.</p>
+      <p className="text-center text-xs text-stone-500">
+        Si contestas desde la app de WhatsApp Business, el bot se pausa en este chat.
+      </p>
       <ScrollToEnd count={messages.length} />
     </div>
   );
