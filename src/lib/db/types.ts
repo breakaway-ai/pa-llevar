@@ -1,5 +1,6 @@
 // Hand-written to mirror supabase/migrations/0001_init.sql.
-// Replace with the generated types once the Supabase project exists.
+// Kept by hand on purpose: the generated types turn status, kind and service into plain
+// strings (they are check constraints, not enums). Columns verified against the live schema.
 
 type Table<Row, Optional extends keyof Row> = {
   Row: Row;
