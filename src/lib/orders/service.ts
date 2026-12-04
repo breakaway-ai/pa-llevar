@@ -1,0 +1,288 @@
+import type { ServiceKind } from "@/lib/db/types";
+import { buildConcept, buildNumRef } from "@/lib/domain/concept";
+import { formatMXN } from "@/lib/domain/money";
+import { businessDay } from "@/lib/domain/time";
+import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
+import type { sendImage, sendText } from "@/lib/whatsapp/client";
+import type { Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
+
+export type OrdersDeps = {
+  repo: OrdersRepo;
+  pey: { createPush: typeof createPush; createQr: typeof createQr; getTransaction: typeof getTransaction };
+  wa: { sendText: typeof sendText; sendImage: typeof sendImage };
+  /** When set, every charge is for this amount instead of the order total (demo mode). */
+  demoChargeCents?: number;
+  now?: () => Date;
+};
+
+export type Ids = { restaurantId: string; customerId: string };
+
+export type DraftItem = { dishId: string; qty: number; notes?: string };
+
+export type DraftResult =
+  | {
+      ok: true;
+      orderId: string;
+      lines: { name: string; qty: number; subtotalCents: number }[];
+      totalCents: number;
+      missing: ("service" | "table")[];
+    }
+  | { ok: false; errors: { dishId: string; reason: "not_on_menu" | "sold_out" | "bad_qty" }[] };
+
+export type ChargeResult =
+  | { status: "charged"; orderNumber: number; chargedCents: number }
+  | { status: "already_pending"; orderNumber: number }
+  | { status: "no_draft" }
+  | { status: "incomplete"; missing: string[] }
+  | { status: "no_mexican_phone" }
+  | { status: "pey_error"; type: string };
+
+export type QrResult =
+  | { status: "sent"; orderNumber: number }
+  | { status: "no_order" }
+  | { status: "pey_error"; type: string };
+
+const MAX_QTY = 50;
+
+function missingFor(service: ServiceKind | null, tableLabel: string | null): ("service" | "table")[] {
+  if (!service) return ["service"];
+  if (service === "mesa" && !tableLabel) return ["table"];
+  return [];
+}
+
+export function createOrdersService(deps: OrdersDeps) {
+  const { repo, pey, wa } = deps;
+  const now = deps.now ?? (() => new Date());
+  const demo = deps.demoChargeCents !== undefined;
+  const amountFor = (order: Order) => deps.demoChargeCents ?? order.totalCents;
+  const expiry = () => new Date(now().getTime() + CHARGE_TTL_SECONDS * 1000);
+
+  async function parties(p: Ids): Promise<{ restaurant: Restaurant; customer: Customer }> {
+    const [restaurant, customer] = await Promise.all([repo.getRestaurant(p.restaurantId), repo.getCustomer(p.customerId)]);
+    if (!restaurant) throw new Error(`Restaurante ${p.restaurantId} no existe`);
+    if (!customer) throw new Error(`Cliente ${p.customerId} no existe`);
+    return { restaurant, customer };
+  }
+
+  /** Sends a WhatsApp message and keeps it in the conversation history. */
+  async function notify(
+    restaurant: Restaurant,
+    customer: Customer,
+    message: { kind: "text"; body: string } | { kind: "image"; url: string; caption: string },
+  ): Promise<void> {
+    if (!restaurant.waPhoneNumberId) throw new Error(`El restaurante ${restaurant.id} no tiene número de WhatsApp`);
+    const { waMessageId } =
+      message.kind === "text"
+        ? await wa.sendText(restaurant.waPhoneNumberId, customer.waId, message.body)
+        : await wa.sendImage(restaurant.waPhoneNumberId, customer.waId, message.url, message.caption);
+    await repo.saveOutbound({
+      restaurantId: restaurant.id,
+      customerId: customer.id,
+      kind: message.kind,
+      body: message.kind === "text" ? message.body : message.caption,
+      waMessageId,
+    });
+  }
+
+  /**
+   * Creates or replaces the customer's draft. Prices always come from today's
+   * published menu, never from the caller. Service and table are kept from the
+   * previous call when not given again.
+   */
+  async function setDraft(
+    p: Ids & { items: DraftItem[]; service?: ServiceKind; tableLabel?: string },
+  ): Promise<DraftResult> {
+    const menu = await repo.currentMenu(p.restaurantId, businessDay(now()));
+    const dishes = new Map((menu?.dishes ?? []).map((d) => [d.id, d]));
+
+    const errors: Extract<DraftResult, { ok: false }>["errors"] = [];
+    const lines: OrderLine[] = [];
+    for (const item of p.items) {
+      const dish = dishes.get(item.dishId);
+      if (!dish) errors.push({ dishId: item.dishId, reason: "not_on_menu" });
+      else if (!dish.available) errors.push({ dishId: item.dishId, reason: "sold_out" });
+      else if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > MAX_QTY) {
+        errors.push({ dishId: item.dishId, reason: "bad_qty" });
+      } else {
+        lines.push({
+          dishId: dish.id,
+          name: dish.name,
+          unitPriceCents: dish.priceCents,
+          qty: item.qty,
+          notes: item.notes?.trim() || null,
+        });
+      }
+    }
+    if (errors.length > 0 || !menu) return { ok: false, errors };
+
+    const draft =
+      (await repo.findOrder(p.restaurantId, p.customerId, "draft")) ??
+      (await repo.createDraft({ restaurantId: p.restaurantId, customerId: p.customerId, menuId: menu.menuId }));
+
+    const service = p.service ?? draft.service;
+    const tableLabel = service === "mesa" ? (p.tableLabel?.trim() || draft.tableLabel) : null;
+    const totalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.qty, 0);
+    await repo.saveDraft(draft.id, { menuId: menu.menuId, service, tableLabel, totalCents, lines });
+
+    return {
+      ok: true,
+      orderId: draft.id,
+      lines: lines.map((l) => ({ name: l.name, qty: l.qty, subtotalCents: l.unitPriceCents * l.qty })),
+      totalCents,
+      missing: missingFor(service, tableLabel),
+    };
+  }
+
+  async function incomplete(draft: Order): Promise<string[]> {
+    const missing: string[] = missingFor(draft.service, draft.tableLabel);
+    if (draft.totalCents <= 0 || (await repo.getLines(draft.id)).length === 0) missing.unshift("items");
+    return missing;
+  }
+
+  /** Turns the draft into an order awaiting payment and sends the CoDi request to the customer's phone. */
+  async function confirmAndCharge(p: Ids): Promise<ChargeResult> {
+    await reconcileExpired(p.restaurantId);
+    const pending = await repo.findOrder(p.restaurantId, p.customerId, "awaiting_payment");
+    if (pending) return { status: "already_pending", orderNumber: pending.number };
+
+    const draft = await repo.findOrder(p.restaurantId, p.customerId, "draft");
+    if (!draft) return { status: "no_draft" };
+    const missing = await incomplete(draft);
+    if (missing.length > 0) return { status: "incomplete", missing };
+
+    const { restaurant, customer } = await parties(p);
+    if (!customer.phone10) return { status: "no_mexican_phone" };
+
+    // Claim the order before calling pey, so two confirmations in a row cannot both charge.
+    if (!(await repo.moveOrder(draft.id, ["draft"], "awaiting_payment"))) {
+      return { status: "already_pending", orderNumber: draft.number };
+    }
+    const amountCents = amountFor(draft);
+    try {
+      const { transactionId } = await pey.createPush({
+        amountCents,
+        phone10: customer.phone10,
+        concept: buildConcept(draft.number, restaurant.name, demo),
+        numRef: buildNumRef(draft.number),
+        metadata: { orderId: draft.id, restaurantId: restaurant.id },
+        ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
+      });
+      await repo.createCharge({
+        orderId: draft.id,
+        kind: "pn",
+        transactionId,
+        qrId: null,
+        amountCents,
+        expiresAt: expiry(),
+      });
+    } catch (err) {
+      await repo.moveOrder(draft.id, ["awaiting_payment"], "draft");
+      if (err instanceof PeyError) return { status: "pey_error", type: err.type };
+      throw err;
+    }
+    return { status: "charged", orderNumber: draft.number, chargedCents: amountCents };
+  }
+
+  /**
+   * Sends a CoDi QR for the order awaiting payment, or for a complete draft
+   * (the way to pay for numbers that cannot receive the push).
+   */
+  async function requestQr(p: Ids): Promise<QrResult> {
+    await reconcileExpired(p.restaurantId);
+    let order = await repo.findOrder(p.restaurantId, p.customerId, "awaiting_payment");
+    let claimed = false;
+    if (!order) {
+      const draft = await repo.findOrder(p.restaurantId, p.customerId, "draft");
+      if (!draft || (await incomplete(draft)).length > 0) return { status: "no_order" };
+      if (!(await repo.moveOrder(draft.id, ["draft"], "awaiting_payment"))) return { status: "no_order" };
+      order = draft;
+      claimed = true;
+    }
+
+    const { restaurant, customer } = await parties(p);
+    const amountCents = amountFor(order);
+    try {
+      const qr = await pey.createQr({
+        amountCents,
+        concept: buildConcept(order.number, restaurant.name, demo),
+        numRef: buildNumRef(order.number),
+        metadata: { orderId: order.id, restaurantId: restaurant.id },
+        ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
+      });
+      if (!qr.qrImageBase64) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó la imagen del QR");
+      const charge = await repo.createCharge({
+        orderId: order.id,
+        kind: "qr",
+        transactionId: null,
+        qrId: qr.qrId,
+        amountCents,
+        expiresAt: expiry(),
+      });
+      const url = await repo.uploadQr(charge.id, Buffer.from(qr.qrImageBase64, "base64"));
+      await notify(restaurant, customer, {
+        kind: "image",
+        url,
+        caption: `Escanea este código con la app de tu banco (opción CoDi) para pagar ${formatMXN(order.totalCents)} de tu pedido #${order.number}. Vence en 6 minutos.`,
+      });
+    } catch (err) {
+      if (claimed && !(await repo.hasPendingCharge(order.id))) {
+        await repo.moveOrder(order.id, ["awaiting_payment"], "draft");
+      }
+      if (err instanceof PeyError) return { status: "pey_error", type: err.type };
+      throw err;
+    }
+    return { status: "sent", orderNumber: order.number };
+  }
+
+  /** Records a received payment. Safe to call more than once for the same charge. */
+  async function markPaid(chargeId: string): Promise<void> {
+    const charge = await repo.getCharge(chargeId);
+    if (!charge) throw new Error(`Cobro ${chargeId} no existe`);
+    const paidAt = now();
+    await repo.setChargeStatus(charge.id, "paid", paidAt);
+    // Money that lands after the charge expired still pays the order.
+    const changed = await repo.moveOrder(charge.orderId, ["draft", "awaiting_payment", "expired"], "paid", paidAt);
+    if (!changed) return;
+
+    const order = await repo.getOrder(charge.orderId);
+    if (!order) return;
+    try {
+      const { restaurant, customer } = await parties(order);
+      await notify(restaurant, customer, {
+        kind: "text",
+        body: `✅ Pago recibido por ${formatMXN(order.totalCents)}. Tu pedido #${order.number} ya está en preparación.`,
+      });
+    } catch (err) {
+      // The payment is already recorded; a failed confirmation must not make pey retry.
+      console.error(`[orders] no se pudo avisar del pago del pedido ${order.id}`, err);
+    }
+  }
+
+  /**
+   * Closes charges whose 6 minutes ran out. Asks pey first, in case the payment
+   * went through and its webhook never arrived. Resolves to how many expired.
+   */
+  async function reconcileExpired(restaurantId: string): Promise<number> {
+    let expired = 0;
+    for (const charge of await repo.expiredPendingCharges(restaurantId, now())) {
+      try {
+        if (charge.transactionId && (await pey.getTransaction(charge.transactionId)).status === "PAID") {
+          await markPaid(charge.id);
+          continue;
+        }
+        await repo.setChargeStatus(charge.id, "expired");
+        if (!(await repo.hasPendingCharge(charge.orderId))) {
+          await repo.moveOrder(charge.orderId, ["awaiting_payment"], "expired");
+        }
+        expired += 1;
+      } catch (err) {
+        console.error(`[orders] no se pudo conciliar el cobro ${charge.id}`, err);
+      }
+    }
+    return expired;
+  }
+
+  return { setDraft, confirmAndCharge, requestQr, markPaid, reconcileExpired };
+}
+
+export type OrdersService = ReturnType<typeof createOrdersService>;

@@ -1,0 +1,20 @@
+import { env } from "@/lib/env";
+import { createPush, createQr, getTransaction } from "@/lib/pey/client";
+import { sendImage, sendText } from "@/lib/whatsapp/client";
+import { createOrdersService, type OrdersService } from "./service";
+import { supabaseOrdersRepo } from "./supabase-repo";
+
+let service: OrdersService | undefined;
+
+/** The orders service wired to Supabase, pey and WhatsApp. Server only. */
+export function orders(): OrdersService {
+  service ??= createOrdersService({
+    repo: supabaseOrdersRepo(),
+    pey: { createPush, createQr, getTransaction },
+    wa: { sendText, sendImage },
+    demoChargeCents: env.DEMO_CHARGE_CENTS,
+  });
+  return service;
+}
+
+export type { ChargeResult, DraftItem, DraftResult, Ids, OrdersService, QrResult } from "./service";
