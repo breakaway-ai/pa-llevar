@@ -90,7 +90,7 @@ Foco: anillo de 3px `maiz-deep`, offset 3px, en `:focus-visible`. Sobre la cabec
 
 ## Navegación del panel
 
-Cinco destinos, barra inferior fija, blanco papel, borde `line`: Pedidos, Menú, Chats, Ventas, Clientes. El activo lleva pastilla maíz, texto barro y `aria-current="page"`. Cada ítem mide al menos 56px de alto. Cabecera: cazuela, “PA' LLEVAR” en maíz, nombre de la fonda en Fraunces, “Salir” con borde maíz.
+Seis destinos, barra inferior fija, blanco papel, borde `line`: Pedidos, Menú, Chats, Ventas, Clientes y WhatsApp. El activo lleva pastilla maíz, texto barro y `aria-current="page"`. Cada ítem mide al menos 56px de alto; las etiquetas no se parten. Cabecera: cazuela, “PA' LLEVAR” en maíz, nombre de la fonda en Fraunces, “Salir” con borde maíz.
 
 ## Estados vacíos
 
