@@ -1,6 +1,7 @@
 import { env } from "@/lib/env";
 import { createPush, createQr, getTransaction } from "@/lib/pey/client";
 import { sendImage, sendText } from "@/lib/whatsapp/client";
+import { createOrdersPanel, type OrdersPanel } from "./panel";
 import { createOrdersService, type OrdersService } from "./service";
 import { supabaseOrdersRepo } from "./supabase-repo";
 
@@ -15,6 +16,14 @@ export function orders(): OrdersService {
     demoChargeCents: env.DEMO_CHARGE_CENTS,
   });
   return service;
+}
+
+let panel: OrdersPanel | undefined;
+
+/** The owner's order operations. Server only. */
+export function ordersPanel(): OrdersPanel {
+  panel ??= createOrdersPanel({ repo: supabaseOrdersRepo() });
+  return panel;
 }
 
 export type { ChargeResult, DraftItem, DraftResult, Ids, OrdersService, QrResult } from "./service";

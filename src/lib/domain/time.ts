@@ -11,3 +11,23 @@ const dayFormat = new Intl.DateTimeFormat("en-CA", {
 export function businessDay(now: Date = new Date()): string {
   return dayFormat.format(now);
 }
+
+/**
+ * First instant of a business day. Mexico City has had no daylight saving time
+ * since 2022, so the offset is fixed.
+ */
+export function businessDayStart(day: string): Date {
+  return new Date(`${day}T00:00:00-06:00`);
+}
+
+const timeFormat = new Intl.DateTimeFormat("es-MX", {
+  timeZone: BUSINESS_TZ,
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/** Time of day in Mexico City, e.g. "1:05 p.m." */
+export function formatTime(instant: Date | string): string {
+  return timeFormat.format(typeof instant === "string" ? new Date(instant) : instant);
+}
