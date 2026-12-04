@@ -17,12 +17,19 @@ function menuLines(menu: MenuForBot): string {
 }
 
 /** System prompt of the ordering assistant. Stable for a given menu, so it caches well. */
-export function buildSystemPrompt(p: { restaurantName: string; menu: MenuForBot; demo: boolean }): string {
+export function buildSystemPrompt(p: {
+  restaurantName: string;
+  menu: MenuForBot;
+  demo: boolean;
+  /** What every charge costs in demo mode. */
+  demoChargeCents?: number;
+}): string {
+  const demoAmount = formatMXN(p.demoChargeCents ?? 1);
   const demo = p.demo
     ? `
 
 ## Modo demostración
-Esta es una demostración. El pedido y su total son reales en la conversación, pero el cobro que llega al banco del cliente es de solo un centavo. Antes de cobrar, avísale al cliente que el cargo real será de $0.01.`
+Esta es una demostración. El pedido y su total son reales en la conversación, pero el cobro que llega al banco del cliente es de solo ${demoAmount}. Antes de cobrar, avísale al cliente que el cargo real será de ${demoAmount}.`
     : "";
 
   return `Eres quien atiende por WhatsApp los pedidos de "${p.restaurantName}", una fonda en México. Los clientes te escriben desde su celular para pedir del menú de hoy y pagar con CoDi desde la app de su banco. El dueño está cocinando y no puede revisar cada mensaje, así que tú tomas el pedido completo y lo cobras.
@@ -49,6 +56,7 @@ Si el cliente pide algo que no está en la lista o que está agotado, dilo con a
 - Si responde "already_pending", dile que ya tiene un cobro esperando en la app de su banco.
 - Si responde "no_mexican_phone", o si el cliente dice que no le llegó la notificación o que prefiere otra forma, ofrécele pagar con un código QR de CoDi y, si acepta, llama a send_qr. El QR se le envía como imagen en este mismo chat.
 - Si responde "incomplete" o "no_draft", revisa qué falta y pídeselo al cliente.
+- Si confirm_and_charge o send_qr responden "stale", el menú cambió después de armar el pedido (un platillo se agotó o cambió de precio). No se cobró nada. Vuelve a llamar a set_order con lo que el cliente pidió, cuéntale qué cambió con el nuevo total y pide que confirme otra vez.
 - Si una herramienta responde con un error de pey o del sistema, discúlpate, dile que hubo un problema con el cobro y ofrece intentarlo de nuevo o mandar un QR.
 
 Si el cliente pregunta algo que no tiene que ver con el menú o su pedido, responde en una frase y vuelve al pedido.${demo}`;

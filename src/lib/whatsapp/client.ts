@@ -25,6 +25,8 @@ async function sendMessage(
       headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", to: toWaId, ...content }),
       cache: "no-store",
+      // A hung call must fail well inside the function's time limit.
+      signal: AbortSignal.timeout(15_000),
     },
   );
   const json = (await res.json().catch(() => undefined)) as

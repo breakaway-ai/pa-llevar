@@ -37,6 +37,27 @@ describe("parseInbound", () => {
     expect(parseInbound(payload)[0]).toMatchObject({ kind: "other", text: null, waMessageId: "wamid.LOC1" });
   });
 
+  it("drops reactions and system notices, which nobody expects an answer to", () => {
+    const payload = (type: string) => ({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                metadata: { phone_number_id: "PNID1" },
+                messages: [{ from: "5215512345678", id: `wamid.${type}`, type }],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(parseInbound(payload("reaction"))).toEqual([]);
+    expect(parseInbound(payload("system"))).toEqual([]);
+    expect(parseInbound(payload("unsupported"))).toEqual([]);
+    expect(parseInbound(payload("sticker"))).toHaveLength(1);
+  });
+
   it("survives payloads that are not what Meta documents", () => {
     expect(parseInbound(null)).toEqual([]);
     expect(parseInbound("hola")).toEqual([]);

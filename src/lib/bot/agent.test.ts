@@ -98,13 +98,13 @@ describe("runAgent", () => {
     expect(messages).toEqual([{ role: "user", content: "Quiero dos tortas para llevar" }]);
   });
 
-  it("mentions the one centavo charge only in demo mode", async () => {
+  it("mentions the demo charge amount only in demo mode", async () => {
     const normal = scripted(text("Hola"));
     await runAgent(ctx, { llm: normal.llm, orders: fakeOrders() });
-    expect(normal.requests[0].system).not.toMatch(/centavo/i);
+    expect(normal.requests[0].system).not.toMatch(/demostración/i);
     const demo = scripted(text("Hola"));
-    await runAgent({ ...ctx, demo: true }, { llm: demo.llm, orders: fakeOrders() });
-    expect(demo.requests[0].system).toMatch(/centavo/i);
+    await runAgent({ ...ctx, demo: true, demoChargeCents: 1 }, { llm: demo.llm, orders: fakeOrders() });
+    expect(demo.requests[0].system).toMatch(/cargo real será de \$0\.01/);
   });
 
   it("charges and sends the QR through the service", async () => {

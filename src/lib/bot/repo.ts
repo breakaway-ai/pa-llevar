@@ -47,6 +47,20 @@ export function supabaseBotRepo(): BotRepo {
       return count ?? 0;
     },
 
+    async isLatestInbound(customerId, waMessageId) {
+      const { data, error } = await db
+        .from("messages")
+        .select("wa_message_id")
+        .eq("customer_id", customerId)
+        .eq("direction", "in")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail("No se pudo leer el último mensaje", error);
+      // Without a stored message there is nothing newer to wait for.
+      return !data || data.wa_message_id === waMessageId;
+    },
+
     async history(customerId, limit) {
       const { data, error } = await db
         .from("messages")

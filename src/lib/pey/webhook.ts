@@ -40,8 +40,11 @@ export type PeyEventResult =
   | "ignored";
 
 export type PeyWebhookDeps = {
-  /** Marks the charge and its order as paid and notifies whoever needs to know. Must be idempotent. */
-  markPaid: (chargeId: string) => Promise<void>;
+  /**
+   * Marks the charge and its order as paid and notifies whoever needs to know. Must be
+   * idempotent. "already_paid" means the order was paid before through another charge.
+   */
+  markPaid: (chargeId: string) => Promise<"paid" | "already_paid">;
   repo: PeyRepo;
 };
 
@@ -101,7 +104,8 @@ export async function handlePeyEvent(e: PeyEvent, deps: PeyWebhookDeps): Promise
       return await settle("amount_mismatch");
     }
     // The money arrived, so an expired charge is still credited.
-    await deps.markPaid(charge.id);
+    // Push and QR of one order can both be paid: the second one must stay visible.
+    if ((await deps.markPaid(charge.id)) === "already_paid") return await settle("extra_payment");
     return "paid";
   } catch (err) {
     await repo.forgetEvent(e.webhookId).catch(() => {});

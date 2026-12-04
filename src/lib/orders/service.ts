@@ -4,7 +4,7 @@ import { formatMXN } from "@/lib/domain/money";
 import { businessDay } from "@/lib/domain/time";
 import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
 import type { sendImage, sendText } from "@/lib/whatsapp/client";
-import type { Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
+import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
 
 export type OrdersDeps = {
   repo: OrdersRepo;
@@ -34,15 +34,21 @@ export type ChargeResult =
   | { status: "already_pending"; orderNumber: number }
   | { status: "no_draft" }
   | { status: "incomplete"; missing: string[] }
+  /** The menu changed since the order was put together: it has to be quoted again. */
+  | { status: "stale" }
   | { status: "no_mexican_phone" }
   | { status: "pey_error"; type: string };
 
 export type QrResult =
   | { status: "sent"; orderNumber: number }
   | { status: "no_order" }
+  | { status: "stale" }
   | { status: "pey_error"; type: string };
 
 const MAX_QTY = 50;
+
+/** How long past its expiry a charge is kept open when pey cannot say whether it was paid. */
+const LOOKUP_GRACE_MS = 60 * 60 * 1000;
 
 function missingFor(service: ServiceKind | null, tableLabel: string | null): ("service" | "table")[] {
   if (!service) return ["service"];
@@ -139,6 +145,39 @@ export function createOrdersService(deps: OrdersDeps) {
     return missing;
   }
 
+  /**
+   * Whether the draft no longer matches today's menu: another day's menu, or a
+   * dish that was removed, sold out or repriced after the total was quoted.
+   */
+  async function stale(draft: Order): Promise<boolean> {
+    const menu = await repo.currentMenu(draft.restaurantId, businessDay(now()));
+    if (!menu || menu.menuId !== draft.menuId) return true;
+    const dishes = new Map(menu.dishes.map((d) => [d.id, d]));
+    return (await repo.getLines(draft.id)).some((line) => {
+      const dish = dishes.get(line.dishId);
+      return !dish || !dish.available || dish.priceCents !== line.unitPriceCents;
+    });
+  }
+
+  /**
+   * A reconcile pass running while pey was being called may have expired the
+   * order just claimed. Now that it has a live charge, it waits for payment again.
+   */
+  async function reclaim(orderId: string): Promise<void> {
+    try {
+      await repo.moveOrder(orderId, ["expired"], "awaiting_payment");
+    } catch (err) {
+      console.error(`[orders] no se pudo reactivar el pedido ${orderId}`, err);
+    }
+  }
+
+  /** What the customer is told was charged. Differs from the order total in demo mode. */
+  function amountText(chargedCents: number, order: Order): string {
+    return chargedCents === order.totalCents
+      ? formatMXN(chargedCents)
+      : `${formatMXN(chargedCents)} (cobro de demostración; tu pedido es de ${formatMXN(order.totalCents)})`;
+  }
+
   /** Turns the draft into an order awaiting payment and sends the CoDi request to the customer's phone. */
   async function confirmAndCharge(p: Ids): Promise<ChargeResult> {
     await reconcileExpired(p.restaurantId);
@@ -149,6 +188,7 @@ export function createOrdersService(deps: OrdersDeps) {
     if (!draft) return { status: "no_draft" };
     const missing = await incomplete(draft);
     if (missing.length > 0) return { status: "incomplete", missing };
+    if (await stale(draft)) return { status: "stale" };
 
     const { restaurant, customer } = await parties(p);
     if (!customer.phone10) return { status: "no_mexican_phone" };
@@ -175,6 +215,7 @@ export function createOrdersService(deps: OrdersDeps) {
         amountCents,
         expiresAt: expiry(),
       });
+      await reclaim(draft.id);
     } catch (err) {
       await repo.moveOrder(draft.id, ["awaiting_payment"], "draft");
       if (err instanceof PeyError) return { status: "pey_error", type: err.type };
@@ -194,6 +235,7 @@ export function createOrdersService(deps: OrdersDeps) {
     if (!order) {
       const draft = await repo.findOrder(p.restaurantId, p.customerId, "draft");
       if (!draft || (await incomplete(draft)).length > 0) return { status: "no_order" };
+      if (await stale(draft)) return { status: "stale" };
       if (!(await repo.moveOrder(draft.id, ["draft"], "awaiting_payment"))) return { status: "no_order" };
       order = draft;
       claimed = true;
@@ -218,11 +260,12 @@ export function createOrdersService(deps: OrdersDeps) {
         amountCents,
         expiresAt: expiry(),
       });
+      if (claimed) await reclaim(order.id);
       const url = await repo.uploadQr(charge.id, Buffer.from(qr.qrImageBase64, "base64"));
       await notify(restaurant, customer, {
         kind: "image",
         url,
-        caption: `Escanea este código con la app de tu banco (opción CoDi) para pagar ${formatMXN(order.totalCents)} de tu pedido #${order.number}. Vence en 6 minutos.`,
+        caption: `Escanea este código con la app de tu banco (opción CoDi) para pagar ${amountText(amountCents, order)} de tu pedido #${order.number}. Vence en 6 minutos.`,
       });
     } catch (err) {
       if (claimed && !(await repo.hasPendingCharge(order.id))) {
@@ -234,23 +277,33 @@ export function createOrdersService(deps: OrdersDeps) {
     return { status: "sent", orderNumber: order.number };
   }
 
-  /** Records a received payment. Safe to call more than once for the same charge. */
-  async function markPaid(chargeId: string): Promise<void> {
+  /**
+   * Records a received payment. Safe to call more than once for the same charge.
+   * Resolves to "already_paid" when the order had been paid before, which for a
+   * different charge of the same order means the customer paid twice.
+   *
+   * The order is marked first and the charge last: if anything fails in between,
+   * the charge is still pending and the caller's retry goes through the same path.
+   */
+  async function markPaid(chargeId: string): Promise<"paid" | "already_paid"> {
     const charge = await repo.getCharge(chargeId);
     if (!charge) throw new Error(`Cobro ${chargeId} no existe`);
     const paidAt = now();
-    await repo.setChargeStatus(charge.id, "paid", paidAt);
     // Money that lands after the charge expired still pays the order.
     const changed = await repo.moveOrder(charge.orderId, ["draft", "awaiting_payment", "expired"], "paid", paidAt);
-    if (!changed) return;
+    if (changed) await confirmToCustomer(charge);
+    await repo.setChargeStatus(charge.id, "paid", paidAt);
+    return changed ? "paid" : "already_paid";
+  }
 
+  async function confirmToCustomer(charge: Charge): Promise<void> {
     const order = await repo.getOrder(charge.orderId);
     if (!order) return;
     try {
       const { restaurant, customer } = await parties(order);
       await notify(restaurant, customer, {
         kind: "text",
-        body: `✅ Pago recibido por ${formatMXN(order.totalCents)}. Tu pedido #${order.number} ya está en preparación.`,
+        body: `✅ Pago recibido por ${amountText(charge.amountCents, order)}. Tu pedido #${order.number} ya está en preparación.`,
       });
     } catch (err) {
       // The payment is already recorded; a failed confirmation must not make pey retry.
@@ -266,9 +319,19 @@ export function createOrdersService(deps: OrdersDeps) {
     let expired = 0;
     for (const charge of await repo.expiredPendingCharges(restaurantId, now())) {
       try {
-        if (charge.transactionId && (await pey.getTransaction(charge.transactionId)).status === "PAID") {
-          await markPaid(charge.id);
-          continue;
+        if (charge.transactionId) {
+          let paid = false;
+          try {
+            paid = (await pey.getTransaction(charge.transactionId)).status === "PAID";
+          } catch (err) {
+            // Keep asking for a while. After that the charge is closed so the customer is not
+            // locked out; a late webhook still pays an expired order.
+            if (now().getTime() - charge.expiresAt.getTime() < LOOKUP_GRACE_MS) throw err;
+          }
+          if (paid) {
+            await markPaid(charge.id);
+            continue;
+          }
         }
         await repo.setChargeStatus(charge.id, "expired");
         if (!(await repo.hasPendingCharge(charge.orderId))) {
@@ -277,6 +340,15 @@ export function createOrdersService(deps: OrdersDeps) {
         expired += 1;
       } catch (err) {
         console.error(`[orders] no se pudo conciliar el cobro ${charge.id}`, err);
+      }
+    }
+    // An order waiting for payment with nothing left to pay (a request that died between
+    // claiming the order and creating its charge) would block the customer forever.
+    for (const orderId of await repo.awaitingWithoutPendingCharge(restaurantId)) {
+      try {
+        await repo.moveOrder(orderId, ["awaiting_payment"], "expired");
+      } catch (err) {
+        console.error(`[orders] no se pudo vencer el pedido ${orderId}`, err);
       }
     }
     return expired;

@@ -27,6 +27,7 @@ export type AgentContext = {
   menu: MenuForBot;
   history: { role: "user" | "assistant"; text: string }[];
   demo: boolean;
+  demoChargeCents?: number;
 };
 
 export type AgentDeps = { llm: LlmClient; orders: AgentOrders };
@@ -138,7 +139,10 @@ function textOf(content: LlmResponse["content"]): string {
 
 /** Answers the customer's latest message, taking and charging the order through the tools. */
 export async function runAgent(ctx: AgentContext, deps: AgentDeps): Promise<{ reply: string }> {
-  const system = buildSystemPrompt({ restaurantName: ctx.restaurant.name, menu: ctx.menu, demo: ctx.demo });
+  const system = buildSystemPrompt({ restaurantName: ctx.restaurant.name, menu: ctx.menu,
+    demo: ctx.demo,
+    demoChargeCents: ctx.demoChargeCents,
+  });
   const messages = toMessages(ctx.history);
   if (messages.length === 0) throw new Error("No hay mensaje del cliente que responder");
 

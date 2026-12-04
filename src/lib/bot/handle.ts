@@ -17,6 +17,8 @@ export type BotRepo = {
   ): Promise<{ restaurant: { id: string; name: string; waPhoneNumberId: string }; customerId: string } | null>;
   /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
   countRecentInbound(customerId: string, since: Date, exceptWaMessageId: string): Promise<number>;
+  /** Whether no newer message from the customer has been stored after this one. */
+  isLatestInbound(customerId: string, waMessageId: string): Promise<boolean>;
   /** The last `limit` messages of the conversation, oldest first. */
   history(customerId: string, limit: number): Promise<AgentContext["history"]>;
   saveOutbound(p: {
@@ -36,6 +38,7 @@ export type BotDeps = {
   runAgent: (ctx: AgentContext) => Promise<{ reply: string }>;
   wa: { sendText: typeof sendText; sendImage: typeof sendImage };
   demo: boolean;
+  demoChargeCents?: number;
   now?: () => Date;
 };
 
@@ -62,6 +65,10 @@ export function createInboundHandler(deps: BotDeps) {
 
     if (msg.kind !== "text") return say(ONLY_TEXT_REPLY);
 
+    // People send several short messages in a row. Each one starts its own run, so only
+    // the run of the newest message answers, and it reads the whole conversation.
+    if (!(await repo.isLatestInbound(customerId, msg.waMessageId))) return;
+
     const menu = await deps.currentMenu(restaurant.id);
     if (!menu) return say(NO_MENU_REPLY);
 
@@ -87,12 +94,16 @@ export function createInboundHandler(deps: BotDeps) {
     let reply: string;
     try {
       const history = await repo.history(customerId, HISTORY_LIMIT);
+      // An earlier run may have answered in the meantime, and the menu image is stored as ours
+      // too. The model must be handed a conversation that ends with the customer.
+      while (history.at(-1)?.role === "assistant") history.pop();
       ({ reply } = await deps.runAgent({
         restaurant: { id: restaurant.id, name: restaurant.name },
         customerId,
         menu,
         history,
         demo: deps.demo,
+        demoChargeCents: deps.demoChargeCents,
       }));
     } catch (err) {
       console.error(`[bot] el agente falló con el mensaje ${msg.waMessageId}`, err);

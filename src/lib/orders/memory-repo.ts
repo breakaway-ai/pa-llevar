@@ -96,6 +96,12 @@ export function memoryOrdersRepo(seed: {
     async hasPendingCharge(orderId) {
       return charges.some((c) => c.orderId === orderId && c.status === "pending");
     },
+    async awaitingWithoutPendingCharge(restaurantId) {
+      return orders
+        .filter((o) => o.restaurantId === restaurantId && o.status === "awaiting_payment")
+        .filter((o) => !charges.some((c) => c.orderId === o.id && c.status === "pending"))
+        .map((o) => o.id);
+    },
     async uploadQr(chargeId) {
       const url = `https://storage.test/menus/qr/${chargeId}.png`;
       uploads.push(url);

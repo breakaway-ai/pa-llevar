@@ -19,7 +19,14 @@ const msg = (over: Partial<InboundMessage> = {}): InboundMessage => ({
   ...over,
 });
 
-function setup(opts: { menu?: MenuForBot | null; recentInbound?: number } = {}) {
+function setup(
+  opts: {
+    menu?: MenuForBot | null;
+    recentInbound?: number;
+    latest?: boolean;
+    history?: { role: "user" | "assistant"; text: string }[];
+  } = {},
+) {
   const sent: { kind: "text" | "image"; body: string; url?: string }[] = [];
   const saved: { kind: string; body: string }[] = [];
   const repo: BotRepo = {
@@ -28,7 +35,8 @@ function setup(opts: { menu?: MenuForBot | null; recentInbound?: number } = {}) 
       customerId: "cust-1",
     })),
     countRecentInbound: vi.fn(async () => opts.recentInbound ?? 0),
-    history: vi.fn(async () => [{ role: "user" as const, text: "Hola" }]),
+    history: vi.fn(async () => opts.history ?? [{ role: "user" as const, text: "Hola" }]),
+    isLatestInbound: vi.fn(async () => opts.latest ?? true),
     saveOutbound: vi.fn(async (p) => {
       saved.push({ kind: p.kind, body: p.body });
     }),
@@ -141,5 +149,28 @@ describe("handleInbound", () => {
     vi.mocked(s.repo.resolve).mockResolvedValueOnce(null);
     await s.handle(msg());
     expect(s.sent).toEqual([]);
+  });
+
+  it("leaves the answer to the newest message when the customer sent two in a row", async () => {
+    const s = setup({ latest: false, recentInbound: 1 });
+    await s.handle(msg());
+    expect(s.deps.runAgent).not.toHaveBeenCalled();
+    expect(s.sent).toEqual([]);
+  });
+
+  it("never hands the model a conversation that ends with its own message", async () => {
+    const s = setup({
+      recentInbound: 1,
+      history: [
+        { role: "user", text: "Hola" },
+        { role: "user", text: "Quiero una torta" },
+        { role: "assistant", text: "¡Hola! ¿Qué te sirvo hoy?" },
+      ],
+    });
+    await s.handle(msg({ waMessageId: "wamid.IN2", text: "Quiero una torta" }));
+    expect(s.deps.runAgent.mock.calls[0][0].history).toEqual([
+      { role: "user", text: "Hola" },
+      { role: "user", text: "Quiero una torta" },
+    ]);
   });
 });
