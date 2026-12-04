@@ -31,6 +31,12 @@ describe("sendText", () => {
     });
   });
 
+  it("uses the restaurant token when the caller has one", async () => {
+    const fn = mockFetch(200, { messages: [{ id: "wamid.OWN" }] });
+    await sendText("PNID1", "5215512345678", "Hola", "restaurant-token");
+    expect(new Headers(lastCall(fn).init.headers).get("authorization")).toBe("Bearer restaurant-token");
+  });
+
   it("throws WhatsAppError with Meta's message", async () => {
     mockFetch(400, { error: { message: "Recipient not in allowed list", code: 131030 } });
     const err = await sendText("PNID1", "5215512345678", "x").catch((e) => e);

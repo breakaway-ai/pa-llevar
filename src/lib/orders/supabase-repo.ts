@@ -269,6 +269,7 @@ export function supabaseOrdersRepo(): OrdersRepo {
         restaurant_id: p.restaurantId,
         customer_id: p.customerId,
         direction: "out",
+        actor: "bot",
         kind: p.kind,
         body: p.body,
         wa_message_id: p.waMessageId,

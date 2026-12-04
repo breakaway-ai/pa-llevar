@@ -1,0 +1,87 @@
+# Para Santiago y su agente
+
+Este documento describe lo que se agregó encima del MVP que ya está en `main`. No reemplaza el flujo de un solo número ni el cobro real con pey: los dos siguen funcionando.
+
+## Qué se hizo
+
+1. **Pago simulado.** `PEY_MODE=mock` crea cobros CoDi falsos (push y QR) sin llamar a `api.pey.mx`. `POST /api/dev/pey/confirm` arma un webhook firmado con `PEY_WEBHOOK_SECRET` y lo pasa por el mismo handler que usa pey (`verify` → idempotencia → `markPaid`). En el tablero de pedidos, cada pedido en «Esperando pago» tiene el botón **Simular pago CoDi**.
+2. **WhatsApp por restaurante.** Cada fonda conecta su propio número con Meta Embedded Signup **v4** y coexistencia (`featureType: whatsapp_business_app_onboarding`, `sessionInfoVersion: 3`). No se manda `extras.version`: v2 y v3 están deprecados y la versión la define la configuración del Embedded Signup Builder (`META_EMBEDDED_SIGNUP_CONFIG_ID`). El token se guarda cifrado en `whatsapp_credentials`. El número, el WABA y el teléfono visible quedan en `restaurants`. El webhook se registra **por WABA** con `override_callback_uri`. No se llama `POST /{app-id}/subscriptions` ni `POST /{phone-number-id}/register` (en coexistencia el número se queda en la app de WhatsApp Business).
+3. **Pausa del bot.** Un `smb_message_echoes` (el dueño contestó desde la app) guarda el mensaje como suyo y pausa ese chat `BOT_PAUSE_MINUTES` (30 por defecto). En el hilo hay un botón **Pausar bot** / **Reanudar bot** que pausa hasta que se reanude, aunque no haya llegado un eco.
+4. **Variables por funcionalidad.** `src/lib/env.ts` solo exige Supabase para arrancar. Anthropic, pey y WhatsApp se validan cuando se usan. Sin `ANTHROPIC_API_KEY` el panel abre; falla al leer una foto del menú o al contestar un chat.
+5. **Google y onboarding.** En `/login` está «Continuar con Google» (Supabase Auth). `/auth/callback` cambia el código por la sesión. Si el usuario no tiene fila en `memberships`, `/onboarding` crea el restaurante y la membresía. El correo y la contraseña de la demo siguen igual.
+
+## Arquitectura
+
+```
+WhatsApp del cliente ──▶ /api/whatsapp ──▶ bot (si el chat no está en pausa)
+WhatsApp Business app ──▶ smb_message_echoes ──▶ pausa de ese customer
+Embedded Signup (popup) ──▶ server action ──▶ token cifrado + POST /{waba}/subscribed_apps
+                                              override_callback_uri = {APP_URL}/api/whatsapp
+
+PEY_MODE=live   pedidos ──▶ api.pey.mx ──▶ /api/pey
+PEY_MODE=mock   pedidos ──▶ ids mock_* ──▶ /api/dev/pey/confirm (firma) ──▶ el mismo /api/pey
+```
+
+| Pieza | Dónde |
+| --- | --- |
+| Validación de env | `src/lib/env.ts` |
+| Cobro falso y firma | `src/lib/pey/client.ts`, `src/lib/pey/sign.ts`, `src/lib/pey/mock.ts` |
+| Confirmar un cobro a mano | `src/app/api/dev/pey/confirm/route.ts` y el botón en Pedidos |
+| Embedded Signup | `src/lib/whatsapp/connect.ts`, `src/app/(panel)/whatsapp/` |
+| Token cifrado | `src/lib/crypto/secret.ts`, tabla `whatsapp_credentials` |
+| Envío con el token de la fonda | `src/lib/whatsapp/send.ts` (si no hay token propio, usa `WHATSAPP_TOKEN`) |
+| Ecos y pausa | `parseOwnerEchoes` en `src/lib/whatsapp/inbound.ts`, `saveOwnerEcho` en `src/lib/whatsapp/repo.ts` |
+| Login Google | `src/app/login/login-form.tsx`, `src/app/auth/callback/route.ts` |
+| Primera fonda | `src/app/onboarding/` |
+| Migración | `supabase/migrations/0002_whatsapp_pause.sql` |
+
+El número viejo de una sola fonda sigue: si `restaurants.wa_phone_number_id` está puesto y no hay fila en `whatsapp_credentials`, los mensajes salen con `WHATSAPP_TOKEN`.
+
+`whatsapp_credentials` tiene RLS encendido y **ninguna** política, y `anon` / `authenticated` no tienen permisos. Solo la service role lee el ciphertext. El panel nunca manda el token al navegador.
+
+## Cómo probar en modo mock
+
+1. En `.env.local`: `PEY_MODE=mock` y un `PEY_WEBHOOK_SECRET` (puede ser el de prueba; no hace falta `PEY_API_KEY`).
+2. Aplica la migración `0002` si vas a pausar chats o conectar WhatsApp. El cobro simulado usa las tablas que ya existen (`charges`, `orders`, `pey_events`).
+3. Publica un menú, pide por WhatsApp (o inserta un pedido en `awaiting_payment` con un `charges` pendiente) y en **Pedidos** pulsa **Simular pago CoDi**. El pedido pasa a pagado y, si hay WhatsApp, el cliente recibe el aviso de pago.
+4. Por curl, con el servidor corriendo:
+
+```bash
+curl -s -X POST "$APP_URL/api/dev/pey/confirm" \
+  -H "content-type: application/json" \
+  -H "x-pey-mock-secret: $PEY_WEBHOOK_SECRET" \
+  -d '{"orderId":"UUID-DEL-PEDIDO"}'
+```
+
+También acepta `{"chargeId":"..."}`. Responde 404 si `PEY_MODE` no es `mock`, y 401 si el header no es el secreto del webhook. No lo dejes en `mock` en un deploy público: cualquiera con el secreto puede marcar cobros como pagados.
+
+`getTransaction` en mock siempre dice `PENDING`, así que un cobro simulado solo se paga por el webhook (el botón o el curl), no por la conciliación.
+
+## Variables nuevas
+
+| Variable | Cuándo hace falta |
+| --- | --- |
+| `PEY_MODE` | `live` (default) o `mock` |
+| `META_APP_ID` | Conectar el número de una fonda |
+| `META_APP_SECRET` | Igual. Es el mismo secreto que `WHATSAPP_APP_SECRET`; con uno basta. Si los dos están y no coinciden, la firma falla a propósito |
+| `META_EMBEDDED_SIGNUP_CONFIG_ID` | El configuration id v4 del Embedded Signup Builder |
+| `TOKEN_ENCRYPTION_KEY` | Opcional. Si no está, el token se cifra con `META_APP_SECRET`. Si rotas el secreto de Meta sin esta llave, hay que reconectar los números |
+| `BOT_PAUSE_MINUTES` | Opcional, default 30 |
+| `APP_URL` | Al registrar el `override_callback_uri` (`https://TU_DOMINIO`, sin barra final) |
+| `WHATSAPP_VERIFY_TOKEN` | El override lo manda en el GET de verificación. Tiene que ser el que revisa `/api/whatsapp` |
+
+Supabase sigue siendo obligatorio. `ANTHROPIC_API_KEY` solo al extraer el menú o contestar. `PEY_API_KEY` solo con `PEY_MODE=live`. `WHATSAPP_TOKEN` solo si esa fonda no tiene token propio.
+
+## Pasos manuales que el código no puede hacer
+
+- Aplicar `supabase/migrations/0002_whatsapp_pause.sql` en el proyecto de Supabase.
+- [Google OAuth](configuracion-google-oauth.md): proveedor en Supabase y cliente en Google Cloud.
+- [Embedded Signup](configuracion-meta-embedded-signup.md): configuración v4, dominios, y el campo `smb_message_echoes` en el webhook de la app (eso no cambia la URL del webhook).
+- En Vercel, las variables de arriba. `PEY_MODE=live` en producción.
+
+## Qué no hay que romper
+
+- No borres el login por correo: la demo del jurado entra así.
+- No apuntes el webhook de la app de Meta a otro lado desde el código. Cada WABA lleva su override.
+- No llames a `/{phone-number-id}/register` en el flujo de coexistencia.
+- Las escrituras del panel siguen en el servidor con la service role. No abras políticas de escritura para el navegador.

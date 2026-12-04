@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/db/admin";
-import type { OrderStatus, ServiceKind } from "@/lib/db/types";
+import type { BotPauseReason, MessageActor, OrderStatus, ServiceKind } from "@/lib/db/types";
 import { businessDay, businessDayStart } from "@/lib/domain/time";
 
 // Read models for the owner's panel. Every query is scoped by restaurant id, which the
@@ -25,10 +25,34 @@ export type ConversationSummary = {
   lastBody: string;
   lastKind: string;
   lastDirection: "in" | "out";
+  lastActor: MessageActor | null;
   lastAt: string;
+  paused: boolean;
 };
 
-export type ThreadMessage = { id: string; direction: "in" | "out"; kind: string; body: string; createdAt: string };
+export type ThreadMessage = {
+  id: string;
+  direction: "in" | "out";
+  actor: MessageActor | null;
+  kind: string;
+  body: string;
+  createdAt: string;
+};
+
+export type PauseState = {
+  manual: boolean;
+  until: string | null;
+  reason: BotPauseReason | null;
+  paused: boolean;
+};
+
+export function isBotPaused(
+  row: { bot_paused_manual: boolean; bot_paused_until: string | null },
+  now = new Date(),
+): boolean {
+  if (row.bot_paused_manual) return true;
+  return !!row.bot_paused_until && new Date(row.bot_paused_until).getTime() > now.getTime();
+}
 
 function fail(what: string, message: string): never {
   throw new Error(`No se pudieron leer ${what}: ${message}`);
@@ -129,7 +153,7 @@ export async function customerOrders(restaurantId: string, customerId: string): 
 export async function conversations(restaurantId: string): Promise<ConversationSummary[]> {
   const { data, error } = await adminDb()
     .from("messages")
-    .select("customer_id, direction, kind, body, created_at")
+    .select("customer_id, direction, kind, body, created_at, actor")
     .eq("restaurant_id", restaurantId)
     .order("created_at", { ascending: false })
     .limit(1000);
@@ -137,13 +161,26 @@ export async function conversations(restaurantId: string): Promise<ConversationS
 
   const latest = new Map<string, (typeof data)[number]>();
   for (const message of data) if (!latest.has(message.customer_id)) latest.set(message.customer_id, message);
-  const customers = await customersById(restaurantId, [...latest.keys()]);
+  const ids = [...latest.keys()];
+  const customers = await customersById(restaurantId, ids);
+  const pauses = new Map<string, boolean>();
+  if (ids.length > 0) {
+    const pauseRows = await adminDb()
+      .from("customers")
+      .select("id, bot_paused_manual, bot_paused_until")
+      .eq("restaurant_id", restaurantId)
+      .in("id", ids);
+    if (pauseRows.error) fail("las conversaciones", pauseRows.error.message);
+    for (const row of pauseRows.data) pauses.set(row.id, isBotPaused(row));
+  }
   return [...latest.values()].map((message) => ({
     customer: customers.get(message.customer_id) ?? { id: message.customer_id, ...UNKNOWN },
     lastBody: message.body,
     lastKind: message.kind,
     lastDirection: message.direction,
+    lastActor: message.actor,
     lastAt: message.created_at,
+    paused: pauses.get(message.customer_id) ?? false,
   }));
 }
 
@@ -155,15 +192,37 @@ export async function getCustomer(restaurantId: string, customerId: string): Pro
 export async function thread(restaurantId: string, customerId: string): Promise<ThreadMessage[]> {
   const { data, error } = await adminDb()
     .from("messages")
-    .select("id, direction, kind, body, created_at")
+    .select("id, direction, actor, kind, body, created_at")
     .eq("restaurant_id", restaurantId)
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) fail("los mensajes", error.message);
-  return data
-    .reverse()
-    .map((m) => ({ id: m.id, direction: m.direction, kind: m.kind, body: m.body, createdAt: m.created_at }));
+  return data.reverse().map((m) => ({
+    id: m.id,
+    direction: m.direction,
+    actor: m.actor,
+    kind: m.kind,
+    body: m.body,
+    createdAt: m.created_at,
+  }));
+}
+
+export async function conversationPause(restaurantId: string, customerId: string): Promise<PauseState | null> {
+  const { data, error } = await adminDb()
+    .from("customers")
+    .select("bot_paused_manual, bot_paused_until, bot_pause_reason")
+    .eq("restaurant_id", restaurantId)
+    .eq("id", customerId)
+    .maybeSingle();
+  if (error) fail("la pausa", error.message);
+  if (!data) return null;
+  return {
+    manual: data.bot_paused_manual,
+    until: data.bot_paused_until,
+    reason: data.bot_pause_reason,
+    paused: isBotPaused(data),
+  };
 }
 
 /** Ids come from the URL; anything that is not a uuid would make Postgres raise. */
