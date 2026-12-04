@@ -1,0 +1,117 @@
+// Hand-written to mirror supabase/migrations/0001_init.sql.
+// Replace with the generated types once the Supabase project exists.
+
+type Table<Row, Optional extends keyof Row> = {
+  Row: Row;
+  Insert: Omit<Row, Optional> & Partial<Pick<Row, Optional>>;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+
+type Base = { id: string; created_at: string };
+
+export type MenuStatus = "draft" | "published" | "archived";
+export type OrderStatus = "draft" | "awaiting_payment" | "paid" | "delivered" | "expired" | "cancelled";
+export type ServiceKind = "mesa" | "llevar";
+export type ChargeKind = "pn" | "qr";
+export type ChargeStatus = "pending" | "paid" | "expired";
+
+export type RestaurantRow = Base & {
+  name: string;
+  wa_phone_number_id: string | null;
+  pey_bank_account_id: string | null;
+};
+export type MembershipRow = Base & { user_id: string; restaurant_id: string };
+export type MenuRow = Base & {
+  restaurant_id: string;
+  business_day: string;
+  status: MenuStatus;
+  photo_path: string | null;
+  image_url: string | null;
+};
+export type DishRow = Base & {
+  menu_id: string;
+  name: string;
+  description: string;
+  emoji: string;
+  category: string;
+  price_cents: number;
+  available: boolean;
+  position: number;
+};
+export type CustomerRow = Base & {
+  restaurant_id: string;
+  wa_id: string;
+  phone10: string | null;
+  name: string | null;
+};
+export type MessageRow = Base & {
+  restaurant_id: string;
+  customer_id: string;
+  direction: "in" | "out";
+  kind: string;
+  body: string;
+  wa_message_id: string | null;
+};
+export type OrderRow = Base & {
+  restaurant_id: string;
+  customer_id: string;
+  menu_id: string;
+  number: number;
+  service: ServiceKind | null;
+  table_label: string | null;
+  status: OrderStatus;
+  total_cents: number;
+  paid_at: string | null;
+};
+export type OrderItemRow = Base & {
+  order_id: string;
+  dish_id: string | null;
+  dish_name: string;
+  unit_price_cents: number;
+  qty: number;
+  notes: string | null;
+};
+export type ChargeRow = Base & {
+  order_id: string;
+  kind: ChargeKind;
+  pey_transaction_id: string | null;
+  pey_qr_id: string | null;
+  amount_cents: number;
+  status: ChargeStatus;
+  expires_at: string;
+  paid_at: string | null;
+};
+export type PeyEventRow = {
+  webhook_id: string;
+  created_at: string;
+  type: string;
+  payload: unknown;
+  note: string | null;
+};
+
+type Auto = "id" | "created_at";
+
+export type Database = {
+  public: {
+    Tables: {
+      restaurants: Table<RestaurantRow, Auto | "wa_phone_number_id" | "pey_bank_account_id">;
+      memberships: Table<MembershipRow, Auto>;
+      menus: Table<MenuRow, Auto | "status" | "photo_path" | "image_url">;
+      dishes: Table<DishRow, Auto | "description" | "emoji" | "category" | "available" | "position">;
+      customers: Table<CustomerRow, Auto | "phone10" | "name">;
+      messages: Table<MessageRow, Auto | "kind" | "body" | "wa_message_id">;
+      orders: Table<OrderRow, Auto | "service" | "table_label" | "status" | "total_cents" | "paid_at">;
+      order_items: Table<OrderItemRow, Auto | "dish_id" | "notes">;
+      charges: Table<ChargeRow, Auto | "pey_transaction_id" | "pey_qr_id" | "status" | "paid_at">;
+      pey_events: Table<PeyEventRow, "created_at" | "note">;
+    };
+    Views: Record<string, never>;
+    Functions: {
+      next_order_number: { Args: { p_restaurant: string }; Returns: number };
+      my_restaurant_ids: { Args: Record<string, never>; Returns: string[] };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
