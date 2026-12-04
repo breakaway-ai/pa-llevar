@@ -5,6 +5,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * Keeps the Supabase session cookies fresh and sends visitors without a session
  * to /login. Authorization itself happens in requireRestaurant().
  */
+/** Pages anyone can open: the landing, the privacy notice and the sign-in form. */
+const PUBLIC_PATHS = ["/", "/privacidad", "/login"];
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -26,7 +29,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  if (!data.user && pathname !== "/login") {
+  if (!data.user && !PUBLIC_PATHS.includes(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -34,13 +37,13 @@ export async function proxy(request: NextRequest) {
   }
   if (data.user && pathname === "/login") {
     const url = request.nextUrl.clone();
-    url.pathname = "/";
+    url.pathname = "/pedidos";
     return NextResponse.redirect(url);
   }
   return response;
 }
 
 export const config = {
-  // The panel only. Webhooks, images and static files never need a session.
+  // Every page. Webhooks, images and static files never need a session.
   matcher: ["/((?!api/|_next/|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };

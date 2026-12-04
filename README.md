@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pa' llevar
 
-## Getting Started
+Un bot de WhatsApp con inteligencia artificial que toma los pedidos de una fonda y los cobra con CoDi, más un panel web para la cocina. Construido para el Hackatón México 2026.
 
-First, run the development server:
+- La dueña sube una foto del menú del día y la IA extrae platillos y precios.
+- El cliente pide por WhatsApp en lenguaje natural.
+- Al confirmar, recibe un cobro CoDi en la app de su banco (notificación push, con QR de respaldo) a través del API de pey.
+- El pedido aparece como pagado en el panel en tiempo real.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Material de entrega: [descripción](docs/entrega/descripcion.md), [instrucciones de prueba](docs/entrega/instrucciones-de-prueba.md), [componentes](docs/entrega/componentes.md), [guion del video](docs/entrega/guion-video.md).
+
+## Arquitectura
+
+```
+WhatsApp ──▶ /api/whatsapp ──▶ bot (Claude + herramientas) ──▶ pedidos ──▶ pey (CoDi push / QR)
+                                                                  ▲
+banco del cliente ──▶ pey ──▶ /api/pey (webhook firmado) ─────────┘──▶ WhatsApp + panel (Realtime)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Carpeta | Qué hay |
+| --- | --- |
+| `src/lib/pey` | Cliente del API de pey y manejo de webhooks (firma, duplicados, monto). |
+| `src/lib/whatsapp` | Cliente de WhatsApp Cloud API y webhook de entrada. |
+| `src/lib/orders` | Pedidos y cobros: borrador, confirmación, cobro, pago, vencimiento. |
+| `src/lib/bot` | Agente conversacional: prompt, herramientas y manejo de mensajes. |
+| `src/lib/menu` | Lectura del menú por foto, edición, publicación e imagen del menú. |
+| `src/lib/sales`, `src/lib/panel` | Consultas del panel: ventas, clientes, pedidos y conversaciones. |
+| `src/app/(panel)` | Panel de la fonda: pedidos, menú, chats, ventas y clientes. |
+| `supabase/migrations` | Esquema de Postgres con seguridad por fila. |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+La lógica vive en servicios puros con repositorios inyectados: en producción usan Supabase y en las pruebas, memoria. El dinero se maneja en centavos enteros.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Desarrollo
 
-## Learn More
+```bash
+npm install
+cp .env.example .env.local   # llena las variables
+npm run dev
+npm test
+npm run typecheck
+```
 
-To learn more about Next.js, take a look at the following resources:
+Requiere Node.js 22 o superior.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Configuración
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Supabase**: aplica `supabase/migrations` y crea un usuario en Authentication. Liga el usuario a su restaurante con una fila en `memberships`.
+2. **Variables de entorno**: las de `.env.example`. `DEMO_CHARGE_CENTS=1` hace que todo pedido se cobre a un centavo.
+3. **WhatsApp**: en la consola de Meta, apunta el webhook a `https://TU_DOMINIO/api/whatsapp` con el token de `WHATSAPP_VERIFY_TOKEN` y suscríbete a `messages`. Guarda el Phone Number ID en `restaurants.wa_phone_number_id`.
+4. **pey**: registra el webhook `https://TU_DOMINIO/api/pey` para `codi.pn.payment_received` y `codi.qr.payment_received`, y guarda su secreto en `PEY_WEBHOOK_SECRET`.
 
-## Deploy on Vercel
+Prueba rápida de un cobro real de un centavo:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npx tsx --env-file=.env.local scripts/smoke-charge.ts 5512345678
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Seguridad
+
+- Los webhooks de pey y de Meta se verifican por firma antes de procesarse.
+- Un pedido solo se marca pagado si el webhook corresponde a un cobro propio y el monto coincide.
+- Todas las escrituras pasan por el servidor con la llave de servicio; el navegador solo puede leer las filas de su restaurante (RLS).
+- Ningún secreto vive en el repositorio ni en variables `NEXT_PUBLIC_`.
