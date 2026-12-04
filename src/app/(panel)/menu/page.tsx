@@ -1,4 +1,6 @@
 import { requireRestaurant } from "@/lib/auth";
+import { IconCamera } from "@/components/icons";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { businessDay } from "@/lib/domain/time";
 import { menuPanel } from "@/lib/menu";
 import { MenuEditor } from "./menu-editor";
@@ -12,8 +14,11 @@ export default async function MenuPage() {
   const liveToday = editable?.menu.status === "published" && editable.menu.businessDay === businessDay();
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-orange-950">Menú del día</h1>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Menú del día"
+        lede="Una foto del pizarrón basta. Revisas nombres y precios, y publicas para que ya puedan pedir."
+      />
       <PhotoUpload hasMenu={Boolean(editable)} />
       {editable ? (
         <MenuEditor
@@ -31,10 +36,13 @@ export default async function MenuPage() {
           }))}
         />
       ) : (
-        <p className="rounded-2xl bg-white p-4 text-stone-600">
-          Todavía no hay menú. Tómale una foto al pizarrón o a la hoja de hoy y yo saco los platillos y precios para
-          que los revises.
-        </p>
+        <EmptyState title="Hoy todavía no hay menú" icon={<IconCamera className="size-7" />}>
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li>Tómale una foto al pizarrón o a la hoja del día.</li>
+            <li>Revisa que los nombres y los precios estén bien.</li>
+            <li>Publica. A partir de ahí tus clientes ya pueden pedir.</li>
+          </ol>
+        </EmptyState>
       )}
     </div>
   );

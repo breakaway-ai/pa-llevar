@@ -42,7 +42,7 @@ npm run typecheck
 
 Requiere Node.js 22 o superior.
 
-Lo que se agregó después del MVP (cobro simulado, WhatsApp de cada fonda, pausa del bot, Google y onboarding) está en [docs/para-santiago.md](docs/para-santiago.md).
+Lo que se agregó después del MVP (cobro simulado, WhatsApp de cada fonda, pausa del bot y onboarding) está en [docs/para-santiago.md](docs/para-santiago.md). El login con Google se descartó: se entra con correo y contraseña.
 
 ## Configuración
 

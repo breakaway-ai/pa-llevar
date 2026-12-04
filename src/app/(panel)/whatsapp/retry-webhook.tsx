@@ -17,16 +17,11 @@ export function RetryWebhook() {
 
   return (
     <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={retry}
-        disabled={pending}
-        className="h-11 rounded-xl border border-orange-300 bg-white font-semibold text-orange-900 disabled:opacity-60"
-      >
+      <button type="button" onClick={retry} disabled={pending} aria-busy={pending} className="btn btn-secondary w-full">
         {pending ? "Reintentando…" : "Reintentar webhook"}
       </button>
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="alert">
           {error}
         </p>
       ) : null}

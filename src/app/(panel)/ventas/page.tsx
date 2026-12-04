@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireRestaurant } from "@/lib/auth";
+import { IconChart } from "@/components/icons";
+import { EmptyState, PageHeader, Stat } from "@/components/ui";
 import { formatMXN } from "@/lib/domain/money";
 import { addDays, businessDay, formatDayLabel } from "@/lib/domain/time";
 import { salesSummary } from "@/lib/sales/queries";
@@ -21,83 +23,88 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventas">) 
   const mostSold = Math.max(1, ...summary.topDishes.map((d) => d.qty));
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-orange-950">Ventas</h1>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Ventas"
+        lede="Solo cuentan pedidos pagados. El día cierra a medianoche, hora de la Ciudad de México."
+      />
 
-      <nav aria-label="Periodo" className="flex gap-2">
-        {RANGES.map((r) => (
-          <Link
-            key={r.key}
-            href={`/ventas?rango=${r.key}`}
-            aria-current={r.key === range.key ? "page" : undefined}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${
-              r.key === range.key ? "bg-orange-700 text-white" : "bg-white text-stone-700"
-            }`}
-          >
-            {r.label}
-          </Link>
-        ))}
+      <nav aria-label="Periodo" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-papel p-1">
+        {RANGES.map((r) => {
+          const active = r.key === range.key;
+          return (
+            <Link
+              key={r.key}
+              href={`/ventas?rango=${r.key}`}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-extrabold ${
+                active ? "bg-barro text-papel" : "text-cacao-suave"
+              }`}
+            >
+              {r.label}
+            </Link>
+          );
+        })}
       </nav>
 
-      <dl className="grid grid-cols-3 gap-2">
-        <Figure label="Cobrado con CoDi" value={formatMXN(summary.totalCents)} />
-        <Figure label="Pedidos pagados" value={String(summary.orders)} />
-        <Figure label="Ticket promedio" value={formatMXN(summary.averageCents)} />
+      <dl className="grid grid-cols-2 gap-3">
+        <Stat className="col-span-2" featured label="Cobrado con CoDi" value={formatMXN(summary.totalCents)} />
+        <Stat label="Pedidos pagados" value={String(summary.orders)} />
+        <Stat label="Ticket promedio" value={formatMXN(summary.averageCents)} />
       </dl>
 
       {summary.byDay.length > 1 ? (
-        <section className="rounded-2xl bg-white p-4 shadow-sm">
-          <h2 className="mb-3 font-semibold">Por día</h2>
-          <ul className="flex flex-col gap-2">
+        <section className="card p-4" aria-labelledby="por-dia">
+          <h2 id="por-dia" className="mb-3 font-display text-xl font-semibold text-barro-deep">
+            Por día
+          </h2>
+          <ul className="flex flex-col gap-3">
             {summary.byDay.map((d) => (
-              <li key={d.day} className="grid grid-cols-[3.5rem_1fr_5.5rem] items-center gap-2 text-sm">
-                <span className="capitalize text-stone-600">{formatDayLabel(d.day)}</span>
-                <span className="h-4 overflow-hidden rounded-full bg-orange-100" aria-hidden>
-                  <span
-                    className="block h-full rounded-full bg-orange-600"
-                    style={{ width: `${(d.totalCents / best) * 100}%` }}
-                  />
+              <li key={d.day} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2 text-sm">
+                <span className="font-semibold text-cacao-suave capitalize">{formatDayLabel(d.day)}</span>
+                <span className="h-3 overflow-hidden rounded-full bg-maiz" aria-hidden>
+                  <span className="block h-full rounded-full bg-barro" style={{ width: `${(d.totalCents / best) * 100}%` }} />
                 </span>
-                <span className="text-right font-semibold tabular-nums">{formatMXN(d.totalCents)}</span>
+                <span className="text-right font-bold tabular-nums">{formatMXN(d.totalCents)}</span>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
 
-      <section className="rounded-2xl bg-white p-4 shadow-sm">
-        <h2 className="mb-3 font-semibold">Lo más vendido</h2>
-        {summary.topDishes.length === 0 ? (
-          <p className="text-stone-600">Todavía no hay ventas en este periodo.</p>
-        ) : (
+      {summary.topDishes.length === 0 ? (
+        <EmptyState
+          title="Todavía no hay ventas en este periodo"
+          icon={<IconChart className="size-7" />}
+          action={{ href: "/pedidos", label: "Ver pedidos de hoy" }}
+        >
+          Cuando un cliente pague con CoDi, el platillo se suma aquí.
+        </EmptyState>
+      ) : (
+        <section className="card p-4" aria-labelledby="mas-vendido">
+          <h2 id="mas-vendido" className="mb-3 font-display text-xl font-semibold text-barro-deep">
+            Lo más vendido
+          </h2>
           <ol className="flex flex-col gap-3">
-            {summary.topDishes.map((dish) => (
+            {summary.topDishes.map((dish, index) => (
               <li key={dish.name}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate font-medium">{dish.name}</span>
-                  <span className="shrink-0 text-sm tabular-nums text-stone-600">
+                  <span className="min-w-0 truncate font-bold">
+                    <span className="mr-1 text-barro">{index + 1}.</span>
+                    {dish.name}
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-cacao-suave">
                     {dish.qty} · {formatMXN(dish.totalCents)}
                   </span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-orange-100" aria-hidden>
-                  <div className="h-full rounded-full bg-orange-600" style={{ width: `${(dish.qty / mostSold) * 100}%` }} />
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-maiz" aria-hidden>
+                  <div className="h-full rounded-full bg-barro" style={{ width: `${(dish.qty / mostSold) * 100}%` }} />
                 </div>
               </li>
             ))}
           </ol>
-        )}
-      </section>
-
-      <p className="text-center text-xs text-stone-500">Solo cuentan pedidos pagados. El día cierra a medianoche.</p>
-    </div>
-  );
-}
-
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col-reverse rounded-2xl bg-white p-3 shadow-sm">
-      <dt className="text-xs text-stone-500">{label}</dt>
-      <dd className="truncate text-xl font-bold tabular-nums text-orange-950">{value}</dd>
+        </section>
+      )}
     </div>
   );
 }

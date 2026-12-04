@@ -20,15 +20,14 @@ export function PauseButton({ customerId, paused }: { customerId: string; paused
       <button
         type="button"
         disabled={pending}
+        aria-pressed={paused}
         onClick={toggle}
-        className={`h-10 rounded-xl px-3 text-sm font-semibold disabled:opacity-60 ${
-          paused ? "bg-orange-700 text-white" : "bg-white text-orange-900"
-        }`}
+        className={`btn h-11 px-3 text-sm whitespace-nowrap ${paused ? "btn-primary" : "btn-secondary"}`}
       >
         {pending ? "Guardando…" : paused ? "Reanudar bot" : "Pausar bot"}
       </button>
       {error ? (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="alert text-xs">
           {error}
         </p>
       ) : null}
