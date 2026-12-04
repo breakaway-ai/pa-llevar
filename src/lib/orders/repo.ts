@@ -77,6 +77,8 @@ export type OrdersRepo = {
   /** Pending charges of the restaurant whose time ran out. */
   expiredPendingCharges(restaurantId: string, now: Date): Promise<Charge[]>;
   hasPendingCharge(orderId: string): Promise<boolean>;
+  /** Ids of the restaurant's orders that wait for payment but have no pending charge. */
+  awaitingWithoutPendingCharge(restaurantId: string): Promise<string[]>;
   /** Stores the QR image and resolves to its public URL. */
   uploadQr(chargeId: string, png: Buffer): Promise<string>;
   saveOutbound(p: {

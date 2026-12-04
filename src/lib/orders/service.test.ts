@@ -281,7 +281,7 @@ describe("markPaid", () => {
     expect(s.wa.sendText).toHaveBeenCalledWith(
       "PNID1",
       "5215512345678",
-      "✅ Pago recibido por $375.00. Tu pedido #1 ya está en preparación.",
+      "✅ Pago recibido por $0.01 (cobro de demostración; tu pedido es de $375.00). Tu pedido #1 ya está en preparación.",
     );
     expect(s.store.outbound).toHaveLength(1);
   });
@@ -291,7 +291,7 @@ describe("markPaid", () => {
     await fullOrder(s);
     await s.confirmAndCharge(ids);
     s.wa.sendText.mockRejectedValueOnce(new Error("meta down"));
-    await expect(s.markPaid(s.store.charges[0].id)).resolves.toBeUndefined();
+    await expect(s.markPaid(s.store.charges[0].id)).resolves.toBe("paid");
     expect(s.store.orders[0].status).toBe("paid");
   });
 
@@ -347,5 +347,95 @@ describe("reconcileExpired", () => {
     s.pey.getTransaction.mockRejectedValueOnce(new PeyError(503, "UNKNOWN", "down"));
     expect(await s.reconcileExpired(R)).toBe(0);
     expect(s.store.charges[0].status).toBe("pending");
+  });
+});
+
+describe("final review fixes", () => {
+  it("leaves the charge unpaid when the order could not be marked, so pey's retry still applies", async () => {
+    const s = setup();
+    await fullOrder(s);
+    await s.confirmAndCharge(ids);
+    const chargeId = s.store.charges[0].id;
+    const moveOrder = s.store.repo.moveOrder;
+    s.store.repo.moveOrder = vi.fn(async () => {
+      throw new Error("db down");
+    });
+    await expect(s.markPaid(chargeId)).rejects.toThrow("db down");
+    expect(s.store.charges[0].status).toBe("pending");
+
+    s.store.repo.moveOrder = moveOrder;
+    expect(await s.markPaid(chargeId)).toBe("paid");
+    expect(s.store.orders[0].status).toBe("paid");
+    expect(s.store.charges[0].status).toBe("paid");
+    expect(s.wa.sendText).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a second payment of an order that was already paid through another charge", async () => {
+    const s = setup();
+    await fullOrder(s);
+    await s.confirmAndCharge(ids);
+    await s.requestQr(ids);
+    expect(await s.markPaid(s.store.charges[0].id)).toBe("paid");
+    expect(await s.markPaid(s.store.charges[1].id)).toBe("already_paid");
+    expect(s.store.charges[1].status).toBe("paid");
+    expect(s.wa.sendText).toHaveBeenCalledTimes(1);
+  });
+
+  it("frees a customer whose order was left waiting for payment without any charge", async () => {
+    const s = setup();
+    await fullOrder(s);
+    s.store.orders[0].status = "awaiting_payment";
+    await s.reconcileExpired(R);
+    expect(s.store.orders[0].status).toBe("expired");
+    await fullOrder(s);
+    expect(await s.confirmAndCharge(ids)).toMatchObject({ status: "charged" });
+  });
+
+  it("gives up on a charge pey cannot report on an hour after it expired", async () => {
+    const s = setup();
+    await fullOrder(s);
+    await s.confirmAndCharge(ids);
+    s.pey.getTransaction.mockRejectedValue(new PeyError(404, "NOT_FOUND", "no existe"));
+    s.advance(361);
+    expect(await s.reconcileExpired(R)).toBe(0);
+    s.advance(3600);
+    expect(await s.reconcileExpired(R)).toBe(1);
+    expect(s.store.charges[0].status).toBe("expired");
+    expect(s.store.orders[0].status).toBe("expired");
+  });
+
+  it("does not charge a draft whose dish sold out or changed price after it was quoted", async () => {
+    const s = setup();
+    await fullOrder(s);
+    const dishes = (await s.store.repo.currentMenu(R, businessDay(new Date("2026-12-05T19:00:00Z"))))!.dishes;
+    dishes.find((d) => d.id === torta)!.available = false;
+    expect(await s.confirmAndCharge(ids)).toEqual({ status: "stale" });
+    expect(await s.requestQr(ids)).toEqual({ status: "stale" });
+    expect(s.pey.createPush).not.toHaveBeenCalled();
+    expect(s.pey.createQr).not.toHaveBeenCalled();
+    expect(s.store.orders[0].status).toBe("draft");
+
+    dishes.find((d) => d.id === torta)!.available = true;
+    dishes.find((d) => d.id === chilaquiles)!.priceCents = 9000;
+    expect(await s.confirmAndCharge(ids)).toEqual({ status: "stale" });
+  });
+
+  it("does not charge yesterday's draft against today's menu", async () => {
+    const s = setup();
+    await fullOrder(s);
+    s.advance(24 * 3600);
+    expect(await s.confirmAndCharge(ids)).toEqual({ status: "stale" });
+    expect(s.pey.createPush).not.toHaveBeenCalled();
+  });
+
+  it("tells the customer the amount actually charged in demo mode", async () => {
+    const s = setup({ demoChargeCents: 1 });
+    await fullOrder(s);
+    await s.requestQr(ids);
+    expect(s.wa.sendImage.mock.calls[0][3]).toContain("$0.01");
+    await s.markPaid(s.store.charges[0].id);
+    expect(s.wa.sendText.mock.calls[0][2]).toBe(
+      "✅ Pago recibido por $0.01 (cobro de demostración; tu pedido es de $375.00). Tu pedido #1 ya está en preparación.",
+    );
   });
 });

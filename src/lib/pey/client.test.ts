@@ -115,3 +115,13 @@ describe("getTransaction", () => {
     expect(init.method).toBe("GET");
   });
 });
+
+it("gives up on a request that hangs instead of holding the function open", async () => {
+  const fn = mockFetch(200, { status: "PENDING", amount: 1 });
+  await getTransaction("01TX");
+  expect(lastCallSignal(fn)).toBeInstanceOf(AbortSignal);
+});
+
+function lastCallSignal(fn: ReturnType<typeof mockFetch>) {
+  return (fn.mock.calls[0] as unknown as [string, RequestInit])[1].signal;
+}

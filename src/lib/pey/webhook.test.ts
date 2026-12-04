@@ -43,7 +43,7 @@ function ev(partial: Partial<PeyEvent> & { webhookId: string; type: string }): P
 describe("handlePeyEvent", () => {
   let charges: PeyCharge[];
   let store: ReturnType<typeof memoryRepo>;
-  let markPaid: ReturnType<typeof vi.fn<(chargeId: string) => Promise<void>>>;
+  let markPaid: ReturnType<typeof vi.fn<(chargeId: string) => Promise<"paid" | "already_paid">>>;
   const handle = (e: PeyEvent) => handlePeyEvent(e, { markPaid, repo: store.repo });
 
   beforeEach(() => {
@@ -55,7 +55,7 @@ describe("handlePeyEvent", () => {
       { id: "c5", kind: "pn", status: "expired", amountCents: 100, transactionId: "T5", qrId: null },
     ];
     store = memoryRepo(charges);
-    markPaid = vi.fn(async () => {});
+    markPaid = vi.fn(async () => "paid" as const);
   });
 
   it("marks a pending push charge as paid, once", async () => {
@@ -84,6 +84,13 @@ describe("handlePeyEvent", () => {
     expect(await handle(event)).toBe("extra_payment");
     expect(markPaid).not.toHaveBeenCalled();
     expect(store.events.get("w3")?.note).toBe("extra_payment");
+  });
+
+  it("flags a payment for an order that another charge already paid", async () => {
+    markPaid.mockResolvedValueOnce("already_paid");
+    const event = ev({ webhookId: "w20", type: "codi.qr.payment_received", codiQrId: "Q2", amountCents: 100 });
+    expect(await handle(event)).toBe("extra_payment");
+    expect(store.events.get("w20")?.note).toBe("extra_payment");
   });
 
   it("reports payments it cannot match to a charge", async () => {
@@ -183,7 +190,7 @@ describe("createPeyWebhookHandler", () => {
 
   it("answers 401 to an invalid signature without touching anything", async () => {
     const store = memoryRepo([]);
-    const markPaid = vi.fn(async () => {});
+    const markPaid = vi.fn(async () => "paid" as const);
     const POST = createPeyWebhookHandler({ markPaid, repo: store.repo });
     const { body, headers } = signed({ type: "codi.pn.payment_received", transactionId: "T1", amount: 1 });
     headers.set("webhook-signature", "v1,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
@@ -197,7 +204,7 @@ describe("createPeyWebhookHandler", () => {
     const store = memoryRepo([
       { id: "c1", kind: "pn", status: "pending", amountCents: 100, transactionId: "T1", qrId: null },
     ]);
-    const markPaid = vi.fn(async () => {});
+    const markPaid = vi.fn(async () => "paid" as const);
     const POST = createPeyWebhookHandler({ markPaid, repo: store.repo });
     const { body, headers } = signed({ type: "codi.pn.payment_received", transactionId: "T1", amount: 1 });
     const res = await POST(request(body, headers));
@@ -208,7 +215,7 @@ describe("createPeyWebhookHandler", () => {
 
   it("answers 200 to payments it cannot match so pey stops retrying", async () => {
     const store = memoryRepo([]);
-    const POST = createPeyWebhookHandler({ markPaid: vi.fn(async () => {}), repo: store.repo });
+    const POST = createPeyWebhookHandler({ markPaid: vi.fn(async () => "paid" as const), repo: store.repo });
     const { body, headers } = signed({ type: "codi.pn.payment_received", transactionId: "NOPE", amount: 1 });
     const res = await POST(request(body, headers));
     expect(res.status).toBe(200);

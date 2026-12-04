@@ -40,6 +40,9 @@ function classify(message: Record<string, unknown>): Pick<InboundMessage, "kind"
   }
 }
 
+/** Things WhatsApp reports as messages that are not something the customer wrote to us. */
+const SILENT_TYPES = new Set(["reaction", "system", "unsupported"]);
+
 /** Extracts customer messages from a Meta webhook payload. Statuses and malformed entries yield nothing. */
 export function parseInbound(payload: unknown): InboundMessage[] {
   const out: InboundMessage[] = [];
@@ -59,6 +62,8 @@ export function parseInbound(payload: unknown): InboundMessage[] {
         const waId = str(message.from);
         const waMessageId = str(message.id);
         if (!waId || !waMessageId) continue;
+        // A thumbs up on "Pago recibido" is not a message to answer.
+        if (SILENT_TYPES.has(String(message.type))) continue;
         out.push({
           phoneNumberId,
           waId,

@@ -3,6 +3,9 @@ import { centsToPesos, pesosToCents } from "@/lib/domain/money";
 
 const BASE_URL = "https://api.pey.mx";
 
+/** A hung call must fail well inside the function's time limit. */
+const TIMEOUT_MS = 15_000;
+
 /** Shortest expiration pey accepts, in seconds. */
 export const CHARGE_TTL_SECONDS = 360;
 
@@ -27,6 +30,7 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const text = await res.text();
   let json: unknown;

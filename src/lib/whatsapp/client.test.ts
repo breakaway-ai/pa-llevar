@@ -78,3 +78,13 @@ describe("verifyMetaSignature", () => {
     expect(verifyMetaSignature(body, null)).toBe(false);
   });
 });
+
+it("gives up on a request that hangs instead of holding the function open", async () => {
+  const fn = mockFetch(200, { messages: [{ id: "wamid.X" }] });
+  await sendText("PNID1", "5215512345678", "Hola");
+  expect(lastCallSignal(fn)).toBeInstanceOf(AbortSignal);
+});
+
+function lastCallSignal(fn: ReturnType<typeof mockFetch>) {
+  return (fn.mock.calls[0] as unknown as [string, RequestInit])[1].signal;
+}

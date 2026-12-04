@@ -231,6 +231,21 @@ export function supabaseOrdersRepo(): OrdersRepo {
       return data.map(toCharge);
     },
 
+    async awaitingWithoutPendingCharge(restaurantId) {
+      const orders = await db
+        .from("orders")
+        .select("id")
+        .eq("restaurant_id", restaurantId)
+        .eq("status", "awaiting_payment");
+      if (orders.error) fail("No se pudieron leer los pedidos por cobrar", orders.error);
+      if (orders.data.length === 0) return [];
+      const ids = orders.data.map((o) => o.id);
+      const pending = await db.from("charges").select("order_id").in("order_id", ids).eq("status", "pending");
+      if (pending.error) fail("No se pudieron leer los cobros pendientes", pending.error);
+      const withCharge = new Set(pending.data.map((c) => c.order_id));
+      return ids.filter((id) => !withCharge.has(id));
+    },
+
     async hasPendingCharge(orderId) {
       const { data, error } = await db
         .from("charges")

@@ -19,6 +19,7 @@ export function handleInbound(msg: InboundMessage): Promise<void> {
     runAgent: (ctx) => runAgent(ctx, { llm: claudeLlm(), orders: orders() }),
     wa: { sendText, sendImage },
     demo: env.DEMO_CHARGE_CENTS !== undefined,
+    demoChargeCents: env.DEMO_CHARGE_CENTS,
   });
   return handler(msg);
 }
