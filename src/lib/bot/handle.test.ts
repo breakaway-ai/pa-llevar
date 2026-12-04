@@ -27,7 +27,6 @@ function setup(opts: { menu?: MenuForBot | null; recentInbound?: number } = {}) 
       restaurant: { id: "rest-1", name: "Fonda Doña Mary", waPhoneNumberId: "PNID1" },
       customerId: "cust-1",
     })),
-    loadPublishedMenu: vi.fn(async () => (opts.menu === undefined ? menu : opts.menu)),
     countRecentInbound: vi.fn(async () => opts.recentInbound ?? 0),
     history: vi.fn(async () => [{ role: "user" as const, text: "Hola" }]),
     saveOutbound: vi.fn(async (p) => {
@@ -37,6 +36,7 @@ function setup(opts: { menu?: MenuForBot | null; recentInbound?: number } = {}) 
   let n = 0;
   const deps = {
     repo,
+    currentMenu: vi.fn<BotDeps["currentMenu"]>(async () => (opts.menu === undefined ? menu : opts.menu)),
     reconcileExpired: vi.fn<BotDeps["reconcileExpired"]>(async () => 0),
     runAgent: vi.fn<BotDeps["runAgent"]>(async () => ({ reply: "¡Hola! ¿Qué te sirvo hoy?" })),
     wa: {

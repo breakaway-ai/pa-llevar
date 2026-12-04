@@ -35,33 +35,6 @@ export function supabaseBotRepo(): BotRepo {
       };
     },
 
-    async loadPublishedMenu(restaurantId, businessDay) {
-      const menu = await db
-        .from("menus")
-        .select("id, image_url")
-        .eq("restaurant_id", restaurantId)
-        .eq("business_day", businessDay)
-        .eq("status", "published")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (menu.error) fail("No se pudo leer el menú", menu.error);
-      if (!menu.data) return null;
-      const dishes = await db.from("dishes").select("*").eq("menu_id", menu.data.id).order("position");
-      if (dishes.error) fail("No se pudieron leer los platillos", dishes.error);
-      return {
-        menuId: menu.data.id,
-        imageUrl: menu.data.image_url,
-        dishes: dishes.data.map((d) => ({
-          id: d.id,
-          name: d.name,
-          description: d.description,
-          priceCents: d.price_cents,
-          available: d.available,
-        })),
-      };
-    },
-
     async countRecentInbound(customerId, since, exceptWaMessageId) {
       const { count, error } = await db
         .from("messages")
