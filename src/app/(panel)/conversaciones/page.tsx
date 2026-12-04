@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireRestaurant } from "@/lib/auth";
+import { IconChat } from "@/components/icons";
+import { Avatar, EmptyState, PageHeader } from "@/components/ui";
 import { formatTime } from "@/lib/domain/time";
 import { conversations } from "@/lib/panel/queries";
 import { LiveRefresh } from "../live-refresh";
@@ -12,7 +14,7 @@ function preview(c: {
   lastDirection: "in" | "out";
   lastActor: "customer" | "bot" | "owner" | null;
 }): string {
-  const text = c.lastKind === "text" ? c.lastBody : c.lastKind === "image" ? "📷 Imagen" : "Mensaje sin texto";
+  const text = c.lastKind === "text" ? c.lastBody : c.lastKind === "image" ? "Imagen" : "Mensaje sin texto";
   if (c.lastActor === "owner") return `Tú: ${text}`;
   return c.lastDirection === "out" ? `Bot: ${text}` : text;
 }
@@ -21,29 +23,37 @@ export default async function ConversationsPage() {
   const { restaurant } = await requireRestaurant();
   const list = await conversations(restaurant.id);
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-orange-950">Conversaciones</h1>
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Conversaciones" lede="Lo que el bot contesta por ti. Si respondes desde la app, ese chat se pausa." />
       <LiveRefresh table="messages" filter={`restaurant_id=eq.${restaurant.id}`} />
       {list.length === 0 ? (
-        <p className="rounded-2xl bg-white p-4 text-stone-600">
-          Aquí vas a ver lo que el bot platica con cada cliente. Todavía no ha escrito nadie.
-        </p>
+        <EmptyState
+          title="Nadie ha escrito todavía"
+          icon={<IconChat className="size-7" />}
+          action={{ href: "/menu", label: "Revisar el menú del día" }}
+        >
+          En cuanto alguien escriba al WhatsApp de la fonda, la conversación aparece aquí sola.
+        </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-3">
           {list.map((c) => (
             <li key={c.customer.id}>
-              <Link
-                href={`/conversaciones/${c.customer.id}`}
-                className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm"
-              >
+              <Link href={`/conversaciones/${c.customer.id}`} className="card flex items-center gap-3 p-3">
+                <Avatar name={c.customer.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">
+                  <p className="truncate font-bold">
                     {c.customer.name}
-                    {c.paused ? <span className="ml-2 text-xs font-semibold text-amber-700">En pausa</span> : null}
+                    {c.paused ? (
+                      <span className="ml-2 rounded-full bg-maiz px-2 py-0.5 align-middle text-[0.7rem] font-extrabold text-maiz-deep">
+                        En pausa
+                      </span>
+                    ) : null}
                   </p>
-                  <p className="truncate text-sm text-stone-500">{preview(c)}</p>
+                  <p className="truncate text-sm text-cacao-suave">{preview(c)}</p>
                 </div>
-                <p className="shrink-0 text-xs text-stone-500">{formatTime(c.lastAt)}</p>
+                <time dateTime={c.lastAt} className="shrink-0 text-xs font-bold text-cacao-suave">
+                  {formatTime(c.lastAt)}
+                </time>
               </Link>
             </li>
           ))}

@@ -4,23 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { browserDb } from "@/lib/db/client";
 
-export function LoginForm({ googleError = false }: { googleError?: boolean }) {
+export function LoginForm({ initialError = null }: { initialError?: string | null }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(googleError ? "No se pudo entrar con Google." : null);
+  const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
-
-  async function signInWithGoogle() {
-    setBusy(true);
-    setError(null);
-    const { error: oauthError } = await browserDb().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
-    if (oauthError) {
-      setError("No se pudo abrir Google. Intenta de nuevo.");
-      setBusy(false);
-    }
-  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,50 +28,23 @@ export function LoginForm({ googleError = false }: { googleError?: boolean }) {
   }
 
   return (
-    <div className="mt-8 flex flex-col gap-4">
-      <button
-        type="button"
-        onClick={() => void signInWithGoogle()}
-        disabled={busy}
-        className="h-12 rounded-xl border border-stone-300 bg-white text-base font-semibold text-stone-800 disabled:opacity-60"
-      >
-        Continuar con Google
-      </button>
-      <p className="text-center text-sm text-stone-500">o con correo</p>
-    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-sm">
-      <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+    <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
+      <label className="flex flex-col gap-1.5 text-sm font-bold text-cacao">
         Correo
-        <input
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          className="h-12 rounded-xl border border-stone-300 px-3 text-base text-stone-900 outline-none focus:border-orange-600"
-        />
+        <input name="email" type="email" required autoComplete="email" inputMode="email" className="field" />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+      <label className="flex flex-col gap-1.5 text-sm font-bold text-cacao">
         Contraseña
-        <input
-          name="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          className="h-12 rounded-xl border border-stone-300 px-3 text-base text-stone-900 outline-none focus:border-orange-600"
-        />
+        <input name="password" type="password" required autoComplete="current-password" className="field" />
       </label>
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="alert">
           {error}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={busy}
-        className="h-12 rounded-xl bg-orange-700 text-base font-semibold text-white disabled:opacity-60"
-      >
+      <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary h-12 w-full text-base">
         {busy ? "Entrando…" : "Entrar"}
       </button>
     </form>
-    </div>
   );
 }

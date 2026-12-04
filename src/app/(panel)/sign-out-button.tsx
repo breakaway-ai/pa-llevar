@@ -13,7 +13,7 @@ export function SignOutButton() {
         router.replace("/login");
         router.refresh();
       }}
-      className="rounded-full border border-orange-200/60 px-3 py-1.5 text-sm text-orange-50"
+      className="inline-flex min-h-11 items-center rounded-full border border-maiz/80 px-3.5 text-sm font-bold text-papel"
     >
       Salir
     </button>
