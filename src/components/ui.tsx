@@ -32,13 +32,13 @@ export function SiteFooter({ showPrivacy = true }: { showPrivacy?: boolean }) {
       <p>Hecho en México para el Hackatón México 2026.</p>
       {showPrivacy ? (
         <p>
-          <Link href="/privacidad" className="text-link">
+          <Link href="/privacidad" className="text-link inline-flex min-h-11 items-center">
             Aviso de privacidad
           </Link>
         </p>
       ) : (
         <p>
-          <Link href="/" className="text-link">
+          <Link href="/" className="text-link inline-flex min-h-11 items-center">
             Volver al inicio
           </Link>
         </p>
@@ -143,7 +143,7 @@ export function PhoneLink({ phone }: { phone: string }) {
   const digits = phone.replace(/\D/g, "");
   const href = `tel:+${digits.length === 10 ? `52${digits}` : digits}`;
   return (
-    <a href={href} className="text-link text-sm font-semibold">
+    <a href={href} className="text-link inline-flex min-h-11 items-center text-sm font-semibold">
       {phone}
     </a>
   );

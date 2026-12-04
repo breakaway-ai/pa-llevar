@@ -8,7 +8,7 @@ export default function Privacy() {
     <main className="flex flex-1 flex-col">
       <PublicFrame>
         <article className="mx-auto flex w-full max-w-2xl flex-col gap-4 text-base leading-relaxed">
-          <Link href="/" className="text-link w-fit text-sm">
+          <Link href="/" className="text-link inline-flex min-h-11 w-fit items-center text-sm">
             ← Pa&apos; llevar
           </Link>
           <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight text-barro-deep">

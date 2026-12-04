@@ -41,7 +41,7 @@ export default function Landing() {
       <PublicFrame>
         <div className="flex flex-col gap-10 md:gap-14">
           <header className="sticky top-0 z-10 -mx-5 flex items-center justify-between border-b border-line bg-crema px-5 py-3 md:-mx-8 md:px-8">
-            <Link href="/" className="flex items-center gap-2.5 rounded-full">
+            <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-full">
               <BrandMark size={40} />
               <Wordmark className="text-xl text-barro-deep" />
             </Link>
@@ -105,7 +105,7 @@ export default function Landing() {
                 {waLink ? (
                   <>
                     Escríbele al bot por WhatsApp al{" "}
-                    <a href={waLink} className="text-link">
+                    <a href={waLink} className="text-link inline-flex min-h-11 items-center">
                       +{whatsapp}
                     </a>{" "}
                     y pide algo del menú de hoy.
