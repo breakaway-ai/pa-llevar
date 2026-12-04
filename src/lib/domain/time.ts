@@ -31,3 +31,17 @@ const timeFormat = new Intl.DateTimeFormat("es-MX", {
 export function formatTime(instant: Date | string): string {
   return timeFormat.format(typeof instant === "string" ? new Date(instant) : instant);
 }
+
+/** The business day `days` after (or before, if negative) the given one. */
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+const dayLabelFormat = new Intl.DateTimeFormat("es-MX", { timeZone: "UTC", weekday: "short", day: "numeric" });
+
+/** Short label for a business day, e.g. "sáb 5". */
+export function formatDayLabel(day: string): string {
+  return dayLabelFormat.format(new Date(`${day}T12:00:00Z`)).replace(".", "").replace(",", "");
+}
