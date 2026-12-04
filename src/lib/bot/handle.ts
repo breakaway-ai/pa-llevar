@@ -1,9 +1,103 @@
+import type { sendImage, sendText } from "@/lib/whatsapp/client";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
+import { businessDay } from "@/lib/domain/time";
+import type { AgentContext, MenuForBot } from "./agent";
 
-/**
- * Entry point of the bot for one customer message. The webhook has already
- * stored the message; the agent that answers it arrives with the bot task.
- */
-export async function handleInbound(msg: InboundMessage): Promise<void> {
-  console.info(`[bot] mensaje ${msg.waMessageId} (${msg.kind}) recibido, sin respuesta automática todavía`);
+export const ONLY_TEXT_REPLY = "Por ahora solo puedo leer mensajes de texto. Escríbeme tu pedido y con gusto lo tomo.";
+export const NO_MENU_REPLY = "Hola, el menú de hoy todavía no está listo. Escríbenos en un ratito.";
+export const ERROR_REPLY = "Tuve un problema para tomar tu pedido. ¿Me lo repites, por favor?";
+
+const HISTORY_LIMIT = 20;
+/** A customer silent for this long is starting a new conversation and gets the menu image. */
+const NEW_CONVERSATION_MS = 6 * 60 * 60 * 1000;
+
+export type BotRepo = {
+  /** Restaurant and customer of a stored inbound message. Null when the number is not a restaurant. */
+  resolve(
+    msg: InboundMessage,
+  ): Promise<{ restaurant: { id: string; name: string; waPhoneNumberId: string }; customerId: string } | null>;
+  loadPublishedMenu(restaurantId: string, businessDay: string): Promise<MenuForBot | null>;
+  /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
+  countRecentInbound(customerId: string, since: Date, exceptWaMessageId: string): Promise<number>;
+  /** The last `limit` messages of the conversation, oldest first. */
+  history(customerId: string, limit: number): Promise<AgentContext["history"]>;
+  saveOutbound(p: {
+    restaurantId: string;
+    customerId: string;
+    kind: "text" | "image";
+    body: string;
+    waMessageId: string;
+  }): Promise<void>;
+};
+
+export type BotDeps = {
+  repo: BotRepo;
+  reconcileExpired: (restaurantId: string) => Promise<number>;
+  runAgent: (ctx: AgentContext) => Promise<{ reply: string }>;
+  wa: { sendText: typeof sendText; sendImage: typeof sendImage };
+  demo: boolean;
+  now?: () => Date;
+};
+
+/** Builds the bot's entry point: one stored customer message in, the answers out. */
+export function createInboundHandler(deps: BotDeps) {
+  const { repo, wa } = deps;
+  const now = deps.now ?? (() => new Date());
+
+  return async function handleInbound(msg: InboundMessage): Promise<void> {
+    const who = await repo.resolve(msg);
+    if (!who) return;
+    const { restaurant, customerId } = who;
+
+    const say = async (body: string) => {
+      const { waMessageId } = await wa.sendText(restaurant.waPhoneNumberId, msg.waId, body);
+      await repo.saveOutbound({ restaurantId: restaurant.id, customerId, kind: "text", body, waMessageId });
+    };
+
+    try {
+      await deps.reconcileExpired(restaurant.id);
+    } catch (err) {
+      console.error("[bot] no se pudieron conciliar los cobros vencidos", err);
+    }
+
+    if (msg.kind !== "text") return say(ONLY_TEXT_REPLY);
+
+    const menu = await repo.loadPublishedMenu(restaurant.id, businessDay(now()));
+    if (!menu) return say(NO_MENU_REPLY);
+
+    if (menu.imageUrl) {
+      const since = new Date(now().getTime() - NEW_CONVERSATION_MS);
+      if ((await repo.countRecentInbound(customerId, since, msg.waMessageId)) === 0) {
+        const caption = `Este es el menú de hoy en ${restaurant.name}`;
+        try {
+          const { waMessageId } = await wa.sendImage(restaurant.waPhoneNumberId, msg.waId, menu.imageUrl, caption);
+          await repo.saveOutbound({
+            restaurantId: restaurant.id,
+            customerId,
+            kind: "image",
+            body: caption,
+            waMessageId,
+          });
+        } catch (err) {
+          console.error("[bot] no se pudo mandar la imagen del menú", err);
+        }
+      }
+    }
+
+    let reply: string;
+    try {
+      const history = await repo.history(customerId, HISTORY_LIMIT);
+      ({ reply } = await deps.runAgent({
+        restaurant: { id: restaurant.id, name: restaurant.name },
+        customerId,
+        menu,
+        history,
+        demo: deps.demo,
+      }));
+    } catch (err) {
+      console.error(`[bot] el agente falló con el mensaje ${msg.waMessageId}`, err);
+      reply = ERROR_REPLY;
+    }
+    await say(reply);
+  };
 }

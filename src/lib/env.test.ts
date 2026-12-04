@@ -24,7 +24,7 @@ describe("getEnv", () => {
   it("parses DEMO_CHARGE_CENTS as a number and defaults the model", () => {
     const e = getEnv({ ...fullEnv, DEMO_CHARGE_CENTS: "1", ANTHROPIC_MODEL: undefined });
     expect(e.DEMO_CHARGE_CENTS).toBe(1);
-    expect(e.ANTHROPIC_MODEL).toBe("claude-sonnet-5-5");
+    expect(e.ANTHROPIC_MODEL).toBe("claude-opus-5-5");
   });
 
   it("leaves DEMO_CHARGE_CENTS undefined when absent or empty", () => {
