@@ -1,16 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { env } from "@/lib/env";
+import { claudeClient } from "@/lib/claude";
 import type { LlmClient } from "./agent";
 
-let client: Anthropic | undefined;
-
-/** The LlmClient backed by the Claude API. */
+/** The LlmClient backed by Claude, through AI Gateway or the direct API. */
 export function claudeLlm(): LlmClient {
   return {
     async create({ system, tools, messages }) {
-      client ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+      const { client, model } = await claudeClient();
       const response = await client.beta.messages.create({
-        model: env.ANTHROPIC_MODEL,
+        model,
         max_tokens: 4000,
         // A WhatsApp reply should arrive in seconds; taking an order is not deep reasoning.
         output_config: { effort: "low" },

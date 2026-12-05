@@ -24,7 +24,8 @@ El trabajo nuevo (pago simulado, WhatsApp por restaurante, pausa del bot, env po
 
 Al tocar ese código:
 
-- No exijas todas las variables de entorno a la vez. Supabase es obligatorio; Anthropic, pey y WhatsApp se validan cuando se usan (`src/lib/env.ts`).
+- No exijas todas las variables de entorno a la vez. Supabase es obligatorio; Claude, pey y WhatsApp se validan cuando se usan (`src/lib/env.ts`).
+- Claude pasa por Vercel AI Gateway (`baseURL` `https://ai-gateway.vercel.sh`). En Vercel pon `AI_GATEWAY_API_KEY`; el modelo default es `AI_GATEWAY_MODEL=anthropic/claude-opus-5.5`. Si no hay llave, un deployment usa OIDC (`VERCEL_OIDC_TOKEN` lo lee `getVercelOidcToken`). `ANTHROPIC_API_KEY` queda como respaldo directo, con `ANTHROPIC_MODEL` (default `claude-opus-5-5`).
 - No cambies el webhook a nivel app de Meta. Cada WABA se suscribe con `override_callback_uri`.
 - No registres el número (`/register`) en el flujo de coexistencia.
 - El token de WhatsApp va cifrado en `whatsapp_credentials`, nunca al navegador.

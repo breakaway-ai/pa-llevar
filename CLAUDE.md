@@ -12,7 +12,8 @@ No hay login con Google. No agregues «Continuar con Google» ni pidas configura
 - No llames `POST /{app-id}/subscriptions`. El webhook de cada fonda es `POST /{waba-id}/subscribed_apps` con `override_callback_uri`.
 - No llames `POST /{phone-number-id}/register` en el alta por coexistencia.
 - No pongas el token de WhatsApp en `restaurants` ni lo mandes al cliente. Vive cifrado en `whatsapp_credentials`, sin políticas de RLS.
-- `src/lib/env.ts` valida por funcionalidad. Supabase es lo único obligatorio al arrancar. No vuelvas a exigir Anthropic, pey y WhatsApp en el mismo schema.
+- `src/lib/env.ts` valida por funcionalidad. Supabase es lo único obligatorio al arrancar. No vuelvas a exigir Claude, pey y WhatsApp en el mismo schema.
+- Claude sale por Vercel AI Gateway (`https://ai-gateway.vercel.sh`, SDK de Anthropic). En Vercel: `AI_GATEWAY_API_KEY` y, si quieres otro modelo, `AI_GATEWAY_MODEL` (default `anthropic/claude-opus-5.5`). Sin llave, el deployment usa OIDC (`getVercelOidcToken` / `VERCEL_OIDC_TOKEN`). `ANTHROPIC_API_KEY` es solo el respaldo directo (`ANTHROPIC_MODEL`, default `claude-opus-5-5`).
 - `PEY_MODE=mock` no debe existir como camino en un deploy público sin el header `x-pey-mock-secret`.
 
 ## Interfaz
@@ -31,6 +32,7 @@ No hay login con Google. No agregues «Continuar con Google» ni pidas configura
 | --- | --- |
 | Sistema visual | `docs/design.md`, `src/app/globals.css`, `src/components/` |
 | Env por feature | `src/lib/env.ts` |
+| Claude (gateway u API directa) | `src/lib/claude.ts`, `src/lib/bot/llm.ts`, `src/lib/menu/reader.ts` |
 | Mock de pey y webhook firmado | `src/lib/pey/client.ts`, `src/lib/pey/sign.ts`, `src/app/api/dev/pey/confirm/route.ts` |
 | Embedded Signup v4 + coexistencia | `src/lib/whatsapp/connect.ts`, `src/app/(panel)/whatsapp/` |
 | Pausa por `smb_message_echoes` y por el panel | `src/lib/whatsapp/inbound.ts`, `src/lib/whatsapp/repo.ts`, `src/app/(panel)/conversaciones/` |

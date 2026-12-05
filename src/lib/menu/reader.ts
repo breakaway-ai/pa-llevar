@@ -1,7 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { env } from "@/lib/env";
+import { claudeClient } from "@/lib/claude";
 import type { MenuReader } from "./extract";
 
 const MenuSchema = z.object({
@@ -27,15 +26,21 @@ Devuelve cada platillo o bebida que aparezca con precio:
 
 Si un precio aplica a varios platillos (por ejemplo "Guisados $85: mole, tinga, chicharrón"), devuelve un platillo por cada opción con ese precio. Si la foto no es un menú o no se alcanza a leer, devuelve la lista vacía.`;
 
-let client: Anthropic | undefined;
+/**
+ * JSON Schema for `output_config.format`. `zodOutputFormat` emits the GA
+ * Messages shape the gateway accepts (`type: json_schema`, every object
+ * closed with `additionalProperties: false` and a full `required` list).
+ * Parsing stays in the SDK: `messages.parse` reads the text block locally.
+ */
+export const menuOutputFormat = zodOutputFormat(MenuSchema);
 
 /** Reads a menu photo with Claude's vision, constrained to the menu schema. */
 export const claudeMenuReader: MenuReader = async (image) => {
-  client ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const { client, model } = await claudeClient();
   const response = await client.messages.parse({
-    model: env.ANTHROPIC_MODEL,
+    model,
     max_tokens: 16000,
-    output_config: { format: zodOutputFormat(MenuSchema) },
+    output_config: { format: menuOutputFormat },
     messages: [
       {
         role: "user",
