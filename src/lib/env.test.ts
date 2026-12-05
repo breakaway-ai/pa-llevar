@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   botPauseMinutes,
+  DEFAULT_DIRECT_MODEL,
+  DEFAULT_GATEWAY_MODEL,
   getEnv,
   metaAppSecret,
   missingMetaSignup,
   peyMode,
   requireAnthropic,
+  requireClaude,
   requireMetaSignup,
   requirePeyApiKey,
   requireSupabase,
@@ -42,8 +45,10 @@ describe("getEnv", () => {
     expect(e.PEY_API_KEY).toBeUndefined();
     expect(e.WHATSAPP_TOKEN).toBeUndefined();
     expect(e.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(e.AI_GATEWAY_API_KEY).toBeUndefined();
     expect(e.PEY_MODE).toBe("live");
     expect(e.ANTHROPIC_MODEL).toBe("claude-opus-5-5");
+    expect(e.AI_GATEWAY_MODEL).toBe(DEFAULT_GATEWAY_MODEL);
     expect(e.WHATSAPP_GRAPH_VERSION).toBe("v25.0");
     expect(e.BOT_PAUSE_MINUTES).toBe(30);
   });
@@ -82,6 +87,49 @@ describe("feature checks", () => {
       apiKey: "ak",
       model: "claude-opus-5-5",
     });
+  });
+
+  it("asks for Claude only when that feature runs, and prefers the gateway", async () => {
+    await expect(requireClaude({})).rejects.toThrow(/AI_GATEWAY_API_KEY/);
+    await expect(requireClaude({})).rejects.not.toThrow(/PEY_API_KEY/);
+
+    await expect(requireClaude({ AI_GATEWAY_API_KEY: "gw", ANTHROPIC_API_KEY: "ak", VERCEL_OIDC_TOKEN: "oidc" })).resolves.toEqual({
+      via: "gateway",
+      auth: "api-key",
+      apiKey: "gw",
+      model: DEFAULT_GATEWAY_MODEL,
+    });
+
+    await expect(requireClaude({ VERCEL_OIDC_TOKEN: "oidc", ANTHROPIC_API_KEY: "ak" })).resolves.toEqual({
+      via: "gateway",
+      auth: "oidc",
+      model: DEFAULT_GATEWAY_MODEL,
+    });
+
+    await expect(requireClaude({ ANTHROPIC_API_KEY: "ak" })).resolves.toEqual({
+      via: "direct",
+      apiKey: "ak",
+      model: DEFAULT_DIRECT_MODEL,
+    });
+
+    await expect(requireClaude({ AI_GATEWAY_API_KEY: "gw", AI_GATEWAY_MODEL: "anthropic/claude-sonnet-5.5" })).resolves.toMatchObject({
+      model: "anthropic/claude-sonnet-5.5",
+    });
+
+    await expect(requireClaude({ AI_GATEWAY_API_KEY: "gw", ANTHROPIC_MODEL: "anthropic/claude-sonnet-5" })).resolves.toMatchObject({
+      model: "anthropic/claude-sonnet-5",
+    });
+
+    await expect(requireClaude({ AI_GATEWAY_API_KEY: "gw", ANTHROPIC_MODEL: "claude-opus-5-5" })).resolves.toMatchObject({
+      model: DEFAULT_GATEWAY_MODEL,
+    });
+
+    await expect(requireClaude({ ANTHROPIC_API_KEY: "ak", ANTHROPIC_MODEL: "claude-sonnet-5-5" })).resolves.toMatchObject({
+      via: "direct",
+      model: "claude-sonnet-5-5",
+    });
+
+    await expect(requireClaude({ AI_GATEWAY_API_KEY: "gw", ANTHROPIC_MODEL: "claude-sonnet-5-5" })).rejects.toThrow(/AI_GATEWAY_MODEL/);
   });
 
   it("requires the pey API key only for live charges", () => {
