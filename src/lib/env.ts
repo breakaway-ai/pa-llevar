@@ -5,21 +5,15 @@ import { z } from "zod";
  * checked only when that feature runs, so a missing key does not take down
  * the panel, the landing page or an unrelated route.
  *
- * Claude prefers Vercel AI Gateway. Direct Anthropic is the fallback when
- * neither a gateway key nor a Vercel OIDC token is available.
+ * Claude (the bot and the menu reader) runs on the AI SDK with Vercel AI Gateway
+ * as its only provider: a gateway key, or the deployment's Vercel OIDC token.
  */
-
-/** Anthropic Messages-compatible base URL. Do not append `/v1`; the SDK does. */
-export const AI_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh";
 
 /**
  * Gateway id for the repo's Claude, from `GET https://ai-gateway.vercel.sh/v1/models`.
- * Equivalent of the direct id `claude-opus-5-5`. Vision and structured output.
+ * Vision, tools and structured output.
  */
-export const DEFAULT_GATEWAY_MODEL = "anthropic/claude-opus-5.5";
-
-/** Direct Anthropic Messages id. Not a gateway slug: the version uses a hyphen. */
-export const DEFAULT_DIRECT_MODEL = "claude-opus-5-5";
+export const DEFAULT_AI_MODEL = "anthropic/claude-sonnet-5.5";
 
 const required = z.string().min(1);
 
@@ -28,9 +22,7 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: required,
   SUPABASE_SERVICE_ROLE_KEY: required,
   AI_GATEWAY_API_KEY: z.string().min(1).optional(),
-  AI_GATEWAY_MODEL: z.string().min(1).default(DEFAULT_GATEWAY_MODEL),
-  ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  ANTHROPIC_MODEL: z.string().min(1).default(DEFAULT_DIRECT_MODEL),
+  AI_GATEWAY_MODEL: z.string().min(1).default(DEFAULT_AI_MODEL),
   PEY_API_KEY: z.string().min(1).optional(),
   PEY_WEBHOOK_SECRET: z.string().min(1).optional(),
   PEY_MODE: z.enum(["live", "mock"]).default("live"),
@@ -60,8 +52,6 @@ export type Env = {
   NEXT_PUBLIC_SUPABASE_URL: string;
   NEXT_PUBLIC_SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
-  ANTHROPIC_API_KEY: string;
-  ANTHROPIC_MODEL: string;
   PEY_API_KEY: string;
   PEY_WEBHOOK_SECRET: string;
   PEY_MODE: "live" | "mock";
@@ -122,69 +112,15 @@ export function requireSupabase(source: Source = process.env) {
   };
 }
 
-export function requireAnthropic(source: Source = process.env): { apiKey: string; model: string } {
-  return {
-    apiKey: requireKeys(source, ["ANTHROPIC_API_KEY"]).ANTHROPIC_API_KEY,
-    model: directModel(source),
-  };
-}
-
-export type ClaudeRoute =
-  | { via: "gateway"; auth: "api-key"; apiKey: string; model: string }
-  | { via: "gateway"; auth: "oidc"; model: string }
-  | { via: "direct"; apiKey: string; model: string };
-
 /**
- * Credential for a Claude call. Gateway key, then Vercel OIDC, then the
- * direct Anthropic key. The model id depends on which route wins.
+ * Model id for a Claude call through AI Gateway, the AI SDK's default provider for a
+ * plain "provider/model" string. Needs a gateway key or Vercel OIDC.
  */
-export async function requireClaude(source: Source = process.env): Promise<ClaudeRoute> {
-  const gatewayKey = present(source, "AI_GATEWAY_API_KEY");
-  if (gatewayKey) {
-    return { via: "gateway", auth: "api-key", apiKey: gatewayKey, model: gatewayModel(source) };
-  }
-  if (await oidcAvailable(source)) {
-    return { via: "gateway", auth: "oidc", model: gatewayModel(source) };
-  }
-  const anthropicKey = present(source, "ANTHROPIC_API_KEY");
-  if (anthropicKey) {
-    return { via: "direct", apiKey: anthropicKey, model: directModel(source) };
-  }
-  throw new Error(
-    "Faltan o son inválidas las variables de entorno: AI_GATEWAY_API_KEY, VERCEL_OIDC_TOKEN, ANTHROPIC_API_KEY",
-  );
-}
-
-/**
- * Model id for the WhatsApp bot. The bot runs on the AI SDK with AI Gateway as its only
- * provider, so it needs a gateway key or Vercel OIDC; the direct Anthropic key does not work.
- */
-export async function requireBotModel(source: Source = process.env): Promise<string> {
-  const route = await requireClaude(source);
-  if (route.via !== "gateway") {
+export async function requireAiModel(source: Source = process.env): Promise<string> {
+  if (!present(source, "AI_GATEWAY_API_KEY") && !(await oidcAvailable(source))) {
     throw new Error("Faltan o son inválidas las variables de entorno: AI_GATEWAY_API_KEY, VERCEL_OIDC_TOKEN");
   }
-  return route.model;
-}
-
-/** Fresh OIDC token for the process. Empty when this runtime has none. */
-export async function currentOidcToken(): Promise<string | undefined> {
-  return readOidcToken(process.env);
-}
-
-function gatewayModel(source: Source): string {
-  const explicit = present(source, "AI_GATEWAY_MODEL");
-  if (explicit) return explicit;
-  const anthropic = present(source, "ANTHROPIC_MODEL");
-  if (!anthropic || anthropic === DEFAULT_DIRECT_MODEL) return DEFAULT_GATEWAY_MODEL;
-  if (anthropic.includes("/")) return anthropic;
-  throw new Error("Faltan o son inválidas las variables de entorno: AI_GATEWAY_MODEL");
-}
-
-function directModel(source: Source): string {
-  const anthropic = present(source, "ANTHROPIC_MODEL");
-  if (anthropic && !anthropic.includes("/")) return anthropic;
-  return DEFAULT_DIRECT_MODEL;
+  return present(source, "AI_GATEWAY_MODEL") ?? DEFAULT_AI_MODEL;
 }
 
 /**
@@ -311,10 +247,6 @@ function read(prop: keyof Env): Env[keyof Env] {
       return requireSupabase().anonKey;
     case "SUPABASE_SERVICE_ROLE_KEY":
       return requireSupabase().serviceRoleKey;
-    case "ANTHROPIC_API_KEY":
-      return requireAnthropic().apiKey;
-    case "ANTHROPIC_MODEL":
-      return directModel(process.env);
     case "PEY_API_KEY":
       return requirePeyApiKey();
     case "PEY_WEBHOOK_SECRET":

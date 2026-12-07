@@ -37,7 +37,7 @@ export type AgentContext = {
   demoChargeCents?: number;
 };
 
-/** A model id routed through AI Gateway (e.g. "anthropic/claude-opus-5.5"), or a test model. */
+/** A model id routed through AI Gateway (e.g. "anthropic/claude-sonnet-5.5"), or a test model. */
 export type AgentDeps = { model: LanguageModel; orders: AgentOrders };
 
 export type AgentReply = {
@@ -48,8 +48,6 @@ export type AgentReply = {
 
 /** Five rounds of tools and one last step that can only answer. */
 const MAX_STEPS = 6;
-/** Tried in order by AI Gateway when the main model fails. */
-const FALLBACK_MODELS = ["anthropic/claude-sonnet-5.5"];
 
 /** Who the tools act for. Comes from the server, never from the model. */
 const customerContext = z.object({ restaurantId: z.string(), customerId: z.string() });
@@ -160,7 +158,6 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps) {
       stepNumber === MAX_STEPS - 1 ? { activeTools: [], toolChoice: "none" as const } : {},
     // A WhatsApp reply should arrive in seconds; taking an order is not deep reasoning.
     reasoning: "low",
-    providerOptions: { gateway: { models: FALLBACK_MODELS } },
   });
 }
 

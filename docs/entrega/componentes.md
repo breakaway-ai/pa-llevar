@@ -23,7 +23,7 @@ El proyecto no se ha presentado en otros concursos, programas ni aceleradoras.
 | Next.js, React | MIT |
 | Tailwind CSS | MIT |
 | @supabase/supabase-js, @supabase/ssr | MIT |
-| @anthropic-ai/sdk | MIT |
+| ai (AI SDK de Vercel) | Apache-2.0 |
 | standardwebhooks | MIT |
 | zod | MIT |
 | Vitest, TypeScript, ESLint, tsx (solo desarrollo) | MIT / Apache-2.0 |

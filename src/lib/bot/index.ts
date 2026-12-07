@@ -1,4 +1,4 @@
-import { env, requireBotModel } from "@/lib/env";
+import { env, requireAiModel } from "@/lib/env";
 import { menus } from "@/lib/menu";
 import { orders } from "@/lib/orders";
 import { sendImageForRestaurant, sendTextForRestaurant } from "@/lib/whatsapp/send";
@@ -16,7 +16,7 @@ export function handleInbound(msg: InboundMessage): Promise<void> {
     currentMenu: (restaurantId) => menus().currentMenu(restaurantId),
     reconcileExpired: (restaurantId) => orders().reconcileExpired(restaurantId),
     // A plain "provider/model" string goes through AI Gateway, the AI SDK's default provider.
-    runAgent: async (ctx) => runAgent(ctx, { model: await requireBotModel(), orders: orders() }),
+    runAgent: async (ctx) => runAgent(ctx, { model: await requireAiModel(), orders: orders() }),
     wa: { sendText: sendTextForRestaurant, sendImage: sendImageForRestaurant },
     demo: env.DEMO_CHARGE_CENTS !== undefined,
     demoChargeCents: env.DEMO_CHARGE_CENTS,
