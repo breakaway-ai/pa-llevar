@@ -8,7 +8,7 @@ export default function NotFound() {
       <PublicFrame narrow>
         <div className="flex flex-col items-start gap-4 py-8">
           <BrandMark size={56} />
-          <h1 className="font-display text-4xl font-semibold leading-tight text-barro-deep">No encontramos esa página</h1>
+          <h1 className="font-display text-title font-semibold text-barro-deep">No encontramos esa página</h1>
           <p className="text-base leading-relaxed text-cacao-suave">
             Puede que el enlace esté viejo. Vuelve al inicio o entra al panel de la fonda.
           </p>

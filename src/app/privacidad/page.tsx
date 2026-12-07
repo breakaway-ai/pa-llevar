@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IconBack } from "@/components/icons";
 import { PublicFrame, SiteFooter } from "@/components/ui";
 
 export const metadata = { title: "Aviso de privacidad · Pa' llevar" };
@@ -8,10 +9,11 @@ export default function Privacy() {
     <main className="flex flex-1 flex-col">
       <PublicFrame>
         <article className="mx-auto flex w-full max-w-2xl flex-col gap-4 text-base leading-relaxed">
-          <Link href="/" className="text-link inline-flex min-h-11 w-fit items-center text-sm">
-            ← Pa&apos; llevar
+          <Link href="/" className="text-link inline-flex min-h-11 w-fit items-center gap-1 text-sm">
+            <IconBack className="size-4" />
+            Pa&apos; llevar
           </Link>
-          <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight text-barro-deep">
+          <h1 className="font-display text-title font-semibold tracking-tight text-barro-deep">
             Aviso de privacidad
           </h1>
           <p>

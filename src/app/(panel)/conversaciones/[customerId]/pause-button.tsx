@@ -22,7 +22,7 @@ export function PauseButton({ customerId, paused }: { customerId: string; paused
         disabled={pending}
         aria-pressed={paused}
         onClick={toggle}
-        className={`btn h-11 px-3 text-sm whitespace-nowrap ${paused ? "btn-primary" : "btn-secondary"}`}
+        className={`btn btn-sm ${paused ? "btn-primary" : "btn-secondary"}`}
       >
         {pending ? "Guardando…" : paused ? "Reanudar bot" : "Pausar bot"}
       </button>

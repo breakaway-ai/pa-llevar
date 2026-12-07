@@ -32,19 +32,19 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
         : "El bot está en pausa.";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <header className="flex items-center gap-3">
         <BackLink href="/conversaciones" label="Volver a conversaciones" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-2xl font-semibold text-barro-deep">{customer.name}</h1>
+          <h1 className="truncate font-display text-title font-semibold text-barro-deep">{customer.name}</h1>
           {showPhone && customer.phone ? <PhoneLink phone={customer.phone} /> : null}
         </div>
-        <Link href={`/clientes/${customer.id}`} className="btn btn-secondary h-11 shrink-0 px-3 text-sm whitespace-nowrap">
+        <Link href={`/clientes/${customer.id}`} className="btn btn-secondary btn-sm shrink-0">
           Ver pedidos
         </Link>
       </header>
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3 py-2 ${
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl py-2 pr-2 pl-4 ${
           paused ? "bg-maiz text-maiz-deep" : "border border-line bg-papel text-cacao-suave"
         }`}
       >
@@ -64,7 +64,7 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
             return (
               <li
                 key={m.id}
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-card ${
+                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-card motion-safe:animate-rise sm:max-w-[75%] ${
                   mine
                     ? "self-end rounded-br-md bg-cilantro-soft text-cacao"
                     : fromBot

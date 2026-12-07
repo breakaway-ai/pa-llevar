@@ -97,3 +97,11 @@ export function IconBell({ className }: IconProps) {
     </Glyph>
   );
 }
+
+export function IconPlus({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M12 5.5v13M5.5 12h13" />
+    </Glyph>
+  );
+}
