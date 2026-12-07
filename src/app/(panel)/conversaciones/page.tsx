@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireRestaurant } from "@/lib/auth";
 import { IconChat } from "@/components/icons";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
-import { formatTime } from "@/lib/domain/time";
+import { formatChatStamp } from "@/lib/domain/time";
 import { conversations } from "@/lib/panel/queries";
 import { LiveRefresh } from "../live-refresh";
 
@@ -48,7 +48,7 @@ export default async function ConversationsPage() {
                   <p className="truncate text-sm text-cacao-suave">{preview(c)}</p>
                 </div>
                 <time dateTime={c.lastAt} className="shrink-0 self-start pt-0.5 text-xs font-bold text-cacao-suave tabular-nums">
-                  {formatTime(c.lastAt)}
+                  {formatChatStamp(c.lastAt)}
                 </time>
               </Link>
             </li>

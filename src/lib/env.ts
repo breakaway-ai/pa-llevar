@@ -155,6 +155,18 @@ export async function requireClaude(source: Source = process.env): Promise<Claud
   );
 }
 
+/**
+ * Model id for the WhatsApp bot. The bot runs on the AI SDK with AI Gateway as its only
+ * provider, so it needs a gateway key or Vercel OIDC; the direct Anthropic key does not work.
+ */
+export async function requireBotModel(source: Source = process.env): Promise<string> {
+  const route = await requireClaude(source);
+  if (route.via !== "gateway") {
+    throw new Error("Faltan o son inválidas las variables de entorno: AI_GATEWAY_API_KEY, VERCEL_OIDC_TOKEN");
+  }
+  return route.model;
+}
+
 /** Fresh OIDC token for the process. Empty when this runtime has none. */
 export async function currentOidcToken(): Promise<string | undefined> {
   return readOidcToken(process.env);

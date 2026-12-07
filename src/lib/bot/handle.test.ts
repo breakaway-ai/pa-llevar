@@ -38,6 +38,7 @@ function setup(
     countRecentInbound: vi.fn(async () => opts.recentInbound ?? 0),
     history: vi.fn(async () => opts.history ?? [{ role: "user" as const, text: "Hola" }]),
     isLatestInbound: vi.fn(async () => opts.latest ?? true),
+    recentOrders: vi.fn(async () => []),
     isPaused: vi.fn(async () => opts.paused ?? false),
     saveOutbound: vi.fn(async (p) => {
       saved.push({ kind: p.kind, body: p.body });
@@ -48,7 +49,7 @@ function setup(
     repo,
     currentMenu: vi.fn<BotDeps["currentMenu"]>(async () => (opts.menu === undefined ? menu : opts.menu)),
     reconcileExpired: vi.fn<BotDeps["reconcileExpired"]>(async () => 0),
-    runAgent: vi.fn<BotDeps["runAgent"]>(async () => ({ reply: "¡Hola! ¿Qué te sirvo hoy?" })),
+    runAgent: vi.fn<BotDeps["runAgent"]>(async () => ({ reply: "¡Hola! ¿Qué te sirvo hoy?", messages: [] })),
     wa: {
       sendText: vi.fn<BotDeps["wa"]["sendText"]>(async (_pn, _to, body) => {
         sent.push({ kind: "text", body });

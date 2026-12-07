@@ -26,7 +26,8 @@ PEY_MODE=mock   pedidos ──▶ ids mock_* ──▶ /api/dev/pey/confirm (fir
 | Pieza | Dónde |
 | --- | --- |
 | Validación de env | `src/lib/env.ts` |
-| Cliente de Claude (gateway u API directa) | `src/lib/claude.ts`, `src/lib/bot/llm.ts`, `src/lib/menu/reader.ts` |
+| Bot con AI SDK y AI Gateway | `src/lib/bot/agent.ts`, `src/lib/bot/prompt.ts` |
+| Cliente de Claude para el menú (gateway u API directa) | `src/lib/claude.ts`, `src/lib/menu/reader.ts` |
 | Cobro falso y firma | `src/lib/pey/client.ts`, `src/lib/pey/sign.ts`, `src/lib/pey/mock.ts` |
 | Confirmar un cobro a mano | `src/app/api/dev/pey/confirm/route.ts` y el botón en Pedidos |
 | Embedded Signup | `src/lib/whatsapp/connect.ts`, `src/app/(panel)/whatsapp/` |

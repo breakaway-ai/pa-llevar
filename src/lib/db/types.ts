@@ -70,6 +70,8 @@ export type MessageRow = Base & {
   body: string;
   wa_message_id: string | null;
   actor: MessageActor | null;
+  /** The bot's turn as AI SDK ModelMessages (tool calls, results, text). See 0004. */
+  model_messages: unknown[] | null;
 };
 export type OrderRow = Base & {
   restaurant_id: string;
@@ -137,7 +139,7 @@ export type Database = {
         CustomerRow,
         Auto | "phone10" | "name" | "bot_paused_manual" | "bot_paused_until" | "bot_pause_reason"
       >;
-      messages: Table<MessageRow, Auto | "kind" | "body" | "wa_message_id" | "actor">;
+      messages: Table<MessageRow, Auto | "kind" | "body" | "wa_message_id" | "actor" | "model_messages">;
       orders: Table<OrderRow, Auto | "service" | "table_label" | "status" | "total_cents" | "paid_at">;
       order_items: Table<OrderItemRow, Auto | "dish_id" | "notes">;
       charges: Table<ChargeRow, Auto | "pey_transaction_id" | "pey_qr_id" | "status" | "paid_at">;
