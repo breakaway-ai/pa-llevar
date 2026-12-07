@@ -1,6 +1,6 @@
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
-import { claudeClient } from "@/lib/claude";
+import { requireAiModel } from "@/lib/env";
 import type { MenuReader } from "./extract";
 
 const MenuSchema = z.object({
@@ -27,32 +27,28 @@ Devuelve cada platillo o bebida que aparezca con precio:
 Si un precio aplica a varios platillos (por ejemplo "Guisados $85: mole, tinga, chicharrón"), devuelve un platillo por cada opción con ese precio. Si la foto no es un menú o no se alcanza a leer, devuelve la lista vacía.`;
 
 /**
- * JSON Schema for `output_config.format`. `zodOutputFormat` emits the GA
- * Messages shape the gateway accepts (`type: json_schema`, every object
- * closed with `additionalProperties: false` and a full `required` list).
- * Parsing stays in the SDK: `messages.parse` reads the text block locally.
+ * Reads a menu photo with Claude's vision through AI Gateway, constrained to the menu
+ * schema. `model` is a gateway "provider/model" id or, in tests, a mock model.
  */
-export const menuOutputFormat = zodOutputFormat(MenuSchema);
+export function createMenuReader(model: LanguageModel): MenuReader {
+  return async (image) => {
+    const { output } = await generateText({
+      model,
+      output: Output.object({ schema: MenuSchema }),
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "file", mediaType: image.mediaType, data: image.base64 },
+            { type: "text", text: INSTRUCTIONS },
+          ],
+        },
+      ],
+    });
+    return output.dishes;
+  };
+}
 
-/** Reads a menu photo with Claude's vision, constrained to the menu schema. */
-export const claudeMenuReader: MenuReader = async (image) => {
-  const { client, model } = await claudeClient();
-  const response = await client.messages.parse({
-    model,
-    max_tokens: 16000,
-    output_config: { format: menuOutputFormat },
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.base64 } },
-          { type: "text", text: INSTRUCTIONS },
-        ],
-      },
-    ],
-  });
-  if (response.stop_reason === "refusal" || !response.parsed_output) {
-    throw new Error(`El modelo no pudo leer la foto (stop_reason: ${response.stop_reason})`);
-  }
-  return response.parsed_output.dishes;
-};
+/** The reader on the configured gateway model. */
+export const claudeMenuReader: MenuReader = async (image) =>
+  createMenuReader(await requireAiModel())(image);

@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { requireRestaurant } from "@/lib/auth";
 import { IconChat, IconReceipt } from "@/components/icons";
 import { BackLink, EmptyState, PhoneLink } from "@/components/ui";
-import { formatTime } from "@/lib/domain/time";
+import { formatChatDay, formatTime } from "@/lib/domain/time";
 import { conversationPause, getCustomer, isUuid, thread } from "@/lib/panel/queries";
 import { LiveRefresh } from "../../live-refresh";
 import { Composer } from "./composer";
@@ -23,6 +24,7 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
     conversationPause(restaurant.id, customerId),
   ]);
   const paused = pause?.paused ?? false;
+  const now = new Date();
   const showPhone = Boolean(customer.phone && customer.phone !== customer.name);
   const pauseNote = !paused
     ? "El bot contesta solo."
@@ -71,29 +73,37 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
           </EmptyState>
         ) : (
           <ol className="flex flex-col gap-2.5">
-            {messages.map((m) => {
+            {messages.map((m, i) => {
+              const day = formatChatDay(m.createdAt, now);
+              const newDay = i === 0 || formatChatDay(messages[i - 1].createdAt, now) !== day;
               const mine = m.actor === "owner";
               const fromBot = !mine && m.direction === "out";
               return (
-                <li
-                  key={m.id}
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-card motion-safe:animate-rise sm:max-w-[75%] ${
-                    mine
-                      ? "self-end rounded-br-md bg-cilantro-soft text-cacao"
-                      : fromBot
-                        ? "self-end rounded-br-md bg-maiz text-cacao"
-                        : "self-start rounded-bl-md border border-line bg-papel"
-                  }`}
-                >
-                  <span className="sr-only">{mine ? "Tú: " : fromBot ? "Bot: " : "Cliente: "}</span>
-                  {mine ? <p className="text-xs font-extrabold text-cilantro">Tú</p> : null}
-                  <p className="whitespace-pre-wrap break-words">
-                    {m.body || (m.kind === "image" ? "Imagen" : m.kind === "text" ? "" : "Mensaje sin texto")}
-                  </p>
-                  <p className="mt-1 text-right text-xs font-semibold text-cacao-suave">
-                    <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
-                  </p>
-                </li>
+                <Fragment key={m.id}>
+                  {newDay ? (
+                    <li className="my-1 self-center rounded-full border border-line bg-papel px-3 py-1 text-xs font-bold text-cacao-suave">
+                      {day}
+                    </li>
+                  ) : null}
+                  <li
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-card motion-safe:animate-rise sm:max-w-[75%] ${
+                      mine
+                        ? "self-end rounded-br-md bg-cilantro-soft text-cacao"
+                        : fromBot
+                          ? "self-end rounded-br-md bg-maiz text-cacao"
+                          : "self-start rounded-bl-md border border-line bg-papel"
+                    }`}
+                  >
+                    <span className="sr-only">{mine ? "Tú: " : fromBot ? "Bot: " : "Cliente: "}</span>
+                    {mine ? <p className="text-xs font-extrabold text-cilantro">Tú</p> : null}
+                    <p className="whitespace-pre-wrap break-words">
+                      {m.body || (m.kind === "image" ? "Imagen" : m.kind === "text" ? "" : "Mensaje sin texto")}
+                    </p>
+                    <p className="mt-1 text-right text-xs font-semibold text-cacao-suave">
+                      <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
+                    </p>
+                  </li>
+                </Fragment>
               );
             })}
           </ol>

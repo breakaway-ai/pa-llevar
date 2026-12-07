@@ -1,4 +1,6 @@
+import type { OrderStatus } from "@/lib/db/types";
 import { formatMXN } from "@/lib/domain/money";
+import { formatDateTime } from "@/lib/domain/time";
 
 export type MenuForBot = {
   menuId: string;
@@ -60,4 +62,42 @@ Si el cliente pide algo que no está en la lista o que está agotado, dilo con a
 - Si una herramienta responde con un error de pey o del sistema, discúlpate, dile que hubo un problema con el cobro y ofrece intentarlo de nuevo o mandar un QR.
 
 Si el cliente pregunta algo que no tiene que ver con el menú o su pedido, responde en una frase y vuelve al pedido.${demo}`;
+}
+
+export type CustomerOrder = {
+  number: number;
+  status: OrderStatus;
+  totalCents: number;
+  createdAt: string;
+  paidAt: string | null;
+  items: string[];
+};
+
+const STATUS_TEXT: Record<OrderStatus, string> = {
+  draft: "lo está armando, sin confirmar",
+  awaiting_payment: "confirmado, esperando el pago",
+  paid: "pagado, en preparación",
+  delivered: "ya se entregó",
+  expired: "el cobro venció sin pago, no se preparó",
+  cancelled: "cancelado",
+};
+
+/** What changes per request: the current time and the real state of the customer's orders. */
+export function buildContext(now: Date, orders: CustomerOrder[]): string {
+  const list = orders.length
+    ? orders
+        .map((o) => {
+          const paid = o.paidAt ? `, pagado el ${formatDateTime(o.paidAt)}` : "";
+          return `- Pedido #${o.number}, hecho el ${formatDateTime(o.createdAt)}${paid}: ${STATUS_TEXT[o.status]}. ${o.items.join(", ")}. Total ${formatMXN(o.totalCents)}.`;
+        })
+        .join("\n")
+    : "Este cliente no tiene pedidos anteriores.";
+  return `## Fecha y hora
+Ahora es ${formatDateTime(now)}, hora del centro de México. Cada mensaje del cliente empieza con su fecha y hora entre corchetes; tú nunca escribas esa marca en tus respuestas.
+Si los mensajes anteriores son de otro día, el cliente está empezando una conversación nueva: salúdalo y no retomes ni des por pendiente un pedido de un día anterior.
+
+## Pedidos de este cliente
+${list}
+
+Si el cliente pregunta por su pedido, contesta con el estado de esta lista y no lo supongas. Solo un pedido "pagado, en preparación" se está preparando. Si ya se entregó, dile que ya se entregó y cuándo lo pidió. Si pregunta por un pedido que no aparece aquí, dile que no lo encuentras y que le avisarás a la fonda.`;
 }
