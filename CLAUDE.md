@@ -1,10 +1,10 @@
 # Pa' llevar — notas para el agente
 
-El MVP (menú por foto, bot, CoDi con pey, panel) ya está en `main`. Léelo antes de cambiarlo. Lo que se agregó después está en [docs/para-santiago.md](docs/para-santiago.md). La interfaz sigue [DESIGN.md](DESIGN.md).
+El código en `main` es la fuente vigente. Léelo antes de cambiarlo. La interfaz sigue [DESIGN.md](DESIGN.md). El README explica el producto y cómo levantarlo.
 
 ## Google se descartó
 
-No hay login con Google. No agregues «Continuar con Google» ni pidas configurar un cliente de Google. La entrada es correo y contraseña. Si el usuario no tiene membership, `/onboarding` crea la fonda. `/auth/callback` puede seguir en el repo, sin botón ni copia que lo ofrezca. `docs/configuracion-google-oauth.md` está obsoleto: no lo sigas.
+No hay login con Google. No agregues «Continuar con Google» ni pidas configurar un cliente de Google. La entrada es correo y contraseña. Si el usuario no tiene membership, `/onboarding` crea la fonda. `/auth/callback` puede seguir en el repo, sin botón ni copia que lo ofrezca.
 
 ## No romper
 

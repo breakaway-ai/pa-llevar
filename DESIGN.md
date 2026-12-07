@@ -2,7 +2,7 @@
 
 Sistema visual y de interfaz para el panel y las pantallas públicas. La identidad es de **fondita mexicana**: cálida y cercana, limpia y profesional. El dueño usa el celular con una mano, entre el comal y la caja; en la caja o en una tablet de la cocina, el mismo panel se abre a columnas.
 
-Los flujos de producto (CoDi, bot, WhatsApp) están en [`docs/superpowers/specs/2026-12-04-pa-llevar-design.md`](docs/superpowers/specs/2026-12-04-pa-llevar-design.md). Este documento cubre **voz, tokens, layout, componentes, movimiento y accesibilidad**.
+Los flujos de producto viven en el código (`src/lib` y `src/app`). Este documento cubre **voz, tokens, layout, componentes, movimiento y accesibilidad**. `docs/superpowers/` son notas de construcción del 4 de diciembre de 2026, no la documentación vigente.
 
 | Dónde implementar | Archivo |
 | --- | --- |

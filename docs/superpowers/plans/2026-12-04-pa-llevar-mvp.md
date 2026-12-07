@@ -1,5 +1,7 @@
 # Pa' llevar MVP Implementation Plan
 
+Nota de construcción del 4 de diciembre de 2026. El plan ya se ejecutó. El comportamiento vigente está en el código y en el README. Este archivo no es la documentación del producto.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Un bot de WhatsApp que toma pedidos de una fondita y los cobra con CoDi por notificación, más un panel web donde el dueño publica el menú del día desde una foto y ve los pedidos pagados en vivo.

@@ -12,7 +12,7 @@ El proyecto no se ha presentado en otros concursos, programas ni aceleradoras.
 | --- | --- |
 | API de pey | Generar cobros CoDi (push y QR), consultar transacciones y recibir webhooks de pago. |
 | WhatsApp Cloud API (Meta) | Recibir y enviar los mensajes del bot. |
-| API de Claude (Anthropic) | Entender los pedidos en lenguaje natural y leer la foto del menú. |
+| Vercel AI Gateway (AI SDK, modelo Claude) | Entender los pedidos en lenguaje natural y leer la foto del menú. |
 | Supabase | Base de datos Postgres, autenticación del panel, almacenamiento de imágenes y tiempo real. |
 | Vercel | Alojamiento de la aplicación. |
 

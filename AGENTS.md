@@ -18,9 +18,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Pa' llevar, después del MVP
 
-El trabajo nuevo (pago simulado, WhatsApp por restaurante, pausa del bot, env por funcionalidad y onboarding) está descrito para quien siga el repo en [docs/para-santiago.md](docs/para-santiago.md) y en [CLAUDE.md](CLAUDE.md).
+El comportamiento vigente está en el código y en [CLAUDE.md](CLAUDE.md): pago simulado, WhatsApp por restaurante, pausa del bot, variables por funcionalidad y onboarding.
 
-**Google se descartó.** No hay botón «Continuar con Google» ni hay que configurar OAuth de Google. El login es correo y contraseña. `/onboarding` sigue: si el usuario no tiene membership, crea la fonda. `/auth/callback` puede quedarse, pero no se muestra en la interfaz. `docs/configuracion-google-oauth.md` ya no se usa.
+**Google se descartó.** No hay botón «Continuar con Google» ni hay que configurar OAuth de Google. El login es correo y contraseña. `/onboarding` sigue: si el usuario no tiene membership, crea la fonda. `/auth/callback` puede quedarse, pero no se muestra en la interfaz.
 
 Al tocar ese código:
 

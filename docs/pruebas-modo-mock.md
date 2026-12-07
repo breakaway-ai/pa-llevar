@@ -1,10 +1,6 @@
 # Cómo probar el cobro sin pey
 
-Con `PEY_MODE=mock` no se llama a `api.pey.mx` y no hace falta `PEY_API_KEY`. Sí hace falta `PEY_WEBHOOK_SECRET`: el cobro falso se confirma con un webhook firmado igual al de pey.
-
-Detalle del flujo, el curl y el botón del panel: [para-santiago.md](para-santiago.md#cómo-probar-en-modo-mock).
-
-Atajo:
+Con `PEY_MODE=mock` no se llama a `api.pey.mx` y no hace falta `PEY_API_KEY`. Sí hace falta `PEY_WEBHOOK_SECRET`: el cobro falso se confirma con un webhook firmado igual al de pey. No dejes `mock` en un deploy público.
 
 ```bash
 # .env.local
