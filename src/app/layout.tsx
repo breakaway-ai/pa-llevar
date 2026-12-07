@@ -28,7 +28,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-MX" className={`${fraunces.variable} ${nunito.variable} h-full antialiased`}>
+    <html
+      lang="es-MX"
+      className={`${fraunces.variable} ${nunito.variable} h-full antialiased`}
+      // La landing agrega data-motion antes de hidratar (src/app/_landing/boot.ts).
+      suppressHydrationWarning
+    >
       <body className="flex min-h-full flex-col font-sans text-cacao">
         <a href="#contenido" className="skip-link">
           Saltar al contenido

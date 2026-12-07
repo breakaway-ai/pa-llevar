@@ -34,7 +34,7 @@ Al tocar ese código:
 
 ## Sistema visual
 
-La interfaz sigue `docs/design.md` y `CLAUDE.md`. Léelos antes de crear o retocar pantallas.
+La interfaz sigue `DESIGN.md` y `CLAUDE.md`. Léelos antes de crear o retocar pantallas.
 
 - Colores y tipo solo desde los tokens de `src/app/globals.css`: crema, barro, maíz, cilantro, cacao. Fraunces en títulos y precios; Nunito Sans en el resto.
 - Componentes compartidos: `src/components/ui.tsx`, `brand.tsx`, `icons.tsx`, y las clases `.btn`, `.card`, `.field`, `.alert`, `.empty`.

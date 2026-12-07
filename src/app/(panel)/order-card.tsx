@@ -24,30 +24,33 @@ export function OrderCard(props: { order: BoardOrder; showCustomer?: boolean; ch
   const settled = order.status === "delivered" || order.status === "expired" || order.status === "cancelled";
   return (
     <article
-      className={`card flex flex-col gap-3 p-4 ${
+      className={`card flex motion-safe:animate-rise flex-col gap-3 p-4 ${
         order.status === "paid" ? "border-cilantro bg-cilantro-soft/50" : ""
       } ${settled ? "bg-crema shadow-none" : ""}`}
     >
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-display text-2xl leading-none font-semibold tabular-nums">
+      <header className="flex flex-col gap-1.5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-display text-2xl leading-none font-semibold tabular-nums">
             #{order.number}
-            {service ? (
-              <span className="ml-2 align-middle text-sm font-bold tracking-normal text-barro-deep">{service}</span>
-            ) : null}
+            {service ? <span className="font-sans text-sm font-bold text-barro-deep">{service}</span> : null}
           </p>
-          <p className="mt-1 truncate text-sm text-cacao-suave">
-            {showCustomer ? `${order.customer.name} · ` : ""}
-            <time dateTime={order.createdAt}>{formatTime(order.createdAt)}</time>
-          </p>
+          <span className={`badge ${status.tone}`}>{status.label}</span>
         </div>
-        <span className={`badge ${status.tone}`}>{status.label}</span>
+        <p className="flex min-w-0 gap-3 text-sm text-cacao-suave">
+          {showCustomer ? <span className="truncate font-semibold">{order.customer.name}</span> : null}
+          <time dateTime={order.createdAt} className="shrink-0 tabular-nums">
+            {formatTime(order.createdAt)}
+          </time>
+        </p>
       </header>
       <ul className="flex flex-col gap-1.5">
         {order.items.map((item, i) => (
-          <li key={i}>
-            <span className="font-bold tabular-nums">{item.qty} ×</span> {item.name}
-            {item.notes ? <span className="mt-0.5 block pl-7 text-sm text-cacao-suave">{item.notes}</span> : null}
+          <li key={i} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1">
+            <span className="font-bold tabular-nums">{item.qty} ×</span>
+            <span>
+              {item.name}
+              {item.notes ? <span className="mt-0.5 block text-sm text-cacao-suave">{item.notes}</span> : null}
+            </span>
           </li>
         ))}
       </ul>

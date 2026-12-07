@@ -50,13 +50,13 @@ export function PhotoUpload({ hasMenu }: { hasMenu: boolean }) {
         disabled={pending}
         aria-busy={pending}
         onClick={() => input.current?.click()}
-        className="btn btn-primary min-h-16 w-full text-lg"
+        className="btn btn-primary btn-lg w-full sm:w-auto sm:self-start"
       >
         <IconCamera className="size-6" />
         {pending ? "Leyendo el menú…" : hasMenu ? "Subir otra foto del menú" : "Subir foto del menú"}
       </button>
       {pending ? (
-        <p className="text-center text-sm font-semibold text-cacao-suave" aria-live="polite">
+        <p className="text-sm font-semibold text-cacao-suave" aria-live="polite">
           Estoy sacando platillos y precios. Tarda unos segundos.
         </p>
       ) : null}

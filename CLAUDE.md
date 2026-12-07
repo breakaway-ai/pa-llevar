@@ -1,6 +1,6 @@
 # Pa' llevar — notas para el agente
 
-El MVP (menú por foto, bot, CoDi con pey, panel) ya está en `main`. Léelo antes de cambiarlo. Lo que se agregó después está en [docs/para-santiago.md](docs/para-santiago.md). La interfaz sigue [docs/design.md](docs/design.md).
+El MVP (menú por foto, bot, CoDi con pey, panel) ya está en `main`. Léelo antes de cambiarlo. Lo que se agregó después está en [docs/para-santiago.md](docs/para-santiago.md). La interfaz sigue [DESIGN.md](DESIGN.md).
 
 ## Google se descartó
 
@@ -20,7 +20,7 @@ No hay login con Google. No agregues «Continuar con Google» ni pidas configura
 
 - Identidad de fondita: crema, barro, maíz y cilantro. Tokens en `src/app/globals.css`. Sin hex nuevos en componentes.
 - Tipografía: Fraunces para títulos y precios, Nunito Sans para todo lo demás.
-- Español de México, de tú. Mobile first: columna `max-w-lg`, botones de al menos 44px, texto de campos a 16px.
+- Español de México, de tú. Mobile first: columna `max-w-lg` en teléfono; desde `lg` el panel usa riel lateral y columnas (ver DESIGN.md). Botones de al menos 44px, texto de campos a 16px, sin mayúsculas con tracking ni « · » entre datos.
 - Reutiliza `src/components/ui.tsx`, `brand.tsx`, `icons.tsx` y las clases `.btn`, `.card`, `.field`, `.alert`, `.badge`, `.empty`.
 - Toda pantalla vacía explica qué falta y ofrece el siguiente paso. Contraste AA, foco visible, estado con texto y no solo color.
 - La imagen de WhatsApp (`src/lib/menu/image.tsx`) y `src/app/icon.svg` repiten los hex del sistema porque no leen variables CSS.
@@ -30,7 +30,7 @@ No hay login con Google. No agregues «Continuar con Google» ni pidas configura
 
 | Tema | Archivo |
 | --- | --- |
-| Sistema visual | `docs/design.md`, `src/app/globals.css`, `src/components/` |
+| Sistema visual | `DESIGN.md`, `src/app/globals.css`, `src/components/` |
 | Env por feature | `src/lib/env.ts` |
 | Claude (gateway u API directa) | `src/lib/claude.ts`, `src/lib/bot/llm.ts`, `src/lib/menu/reader.ts` |
 | Mock de pey y webhook firmado | `src/lib/pey/client.ts`, `src/lib/pey/sign.ts`, `src/app/api/dev/pey/confirm/route.ts` |
