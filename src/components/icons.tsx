@@ -105,3 +105,38 @@ export function IconPlus({ className }: IconProps) {
     </Glyph>
   );
 }
+
+export function IconCard({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <path d="M3.5 10h17M7 14.5h3" />
+    </Glyph>
+  );
+}
+
+export function IconBank({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M4 9.5 12 5l8 4.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M4 19.5h16" />
+    </Glyph>
+  );
+}
+
+export function IconPercent({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M18 6 6 18" />
+      <circle cx="7.5" cy="7.5" r="2" />
+      <circle cx="16.5" cy="16.5" r="2" />
+    </Glyph>
+  );
+}
+
+export function IconCheck({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Glyph>
+  );
+}

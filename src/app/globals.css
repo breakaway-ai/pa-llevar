@@ -385,6 +385,17 @@
   }
 }
 
+/* Landing: con JS y sin movimiento reducido, GSAP muestra esto (src/app/_landing/animations.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion] :is([data-hero], [data-hero-card], [data-papel], [data-reveal], [data-step], [data-bubble]) {
+    visibility: hidden;
+  }
+
+  [data-motion] [data-step-line] {
+    transform: scaleY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

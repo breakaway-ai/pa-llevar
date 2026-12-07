@@ -1,10 +1,24 @@
 import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import { BrandMark, PapelPicado, Wordmark } from "@/components/brand";
-import { IconChart, IconChat, IconMenu, IconPeople, IconPhone, IconReceipt } from "@/components/icons";
+import {
+  IconBank,
+  IconBell,
+  IconCamera,
+  IconCard,
+  IconChart,
+  IconChat,
+  IconCheck,
+  IconMenu,
+  IconPeople,
+  IconPercent,
+  IconPhone,
+  IconReceipt,
+} from "@/components/icons";
 import { PublicFrame, SiteFooter } from "@/components/ui";
 import { ContactForm } from "./_contacto/form";
 import { LandingMotion, LiftCard, LogoHover } from "./_landing/animations";
+import { MOTION_BOOT } from "./_landing/boot";
 
 export const metadata = {
   title: "Pa' llevar · Pedidos por WhatsApp para fonditas",
@@ -41,16 +55,19 @@ const STEPS = [
 const BEFORE_AFTER = [
   {
     topic: "Cobrar",
+    Icon: IconReceipt,
     before: "Pides captura de la transferencia, la buscas en tu banco y a veces ni llegó.",
     after: "El pedido entra marcado como pagado en cuanto el cliente autoriza el CoDi.",
   },
   {
     topic: "Contestar WhatsApp",
+    Icon: IconChat,
     before: "El teléfono vibra con las manos en el comal y a la hora de la comida se juntan los mensajes.",
     after: "El bot contesta, arma el pedido y cobra. Si tú respondes en un chat, el bot se hace a un lado ahí.",
   },
   {
     topic: "Menú del día",
+    Icon: IconCamera,
     before: "Lo reescribes, le tomas foto y se lo mandas a cada cliente que pregunta qué hay.",
     after: "Subes una foto, revisas lo que leyó la IA y publicas. También te arma la imagen para compartir.",
   },
@@ -88,18 +105,21 @@ const FEATURES: Feature[] = [
 const PAYMENTS = [
   {
     name: "Terminal de tarjeta",
+    Icon: IconCard,
     fee: "Un porcentaje de cada venta, más la terminal",
     confirm: "Al pasar la tarjeta, si el cliente está ahí",
     needs: "Tarjeta y venir a la fonda",
   },
   {
     name: "Transferencia",
+    Icon: IconBank,
     fee: "Normalmente ninguna",
     confirm: "Cuando revisas la captura o tu banco",
     needs: "Tu CLABE, transferir y mandarte captura",
   },
   {
     name: "CoDi con Pa' llevar",
+    Icon: IconPhone,
     fee: "Sin comisión",
     confirm: "Al instante: el pedido cambia a “Pagado” y suena el panel",
     needs: "WhatsApp y CoDi activo en la app de su banco",
@@ -153,6 +173,7 @@ export default function Landing() {
 
   return (
     <main className="flex flex-1 flex-col">
+      <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
       <LandingMotion>
         <header className="sticky top-0 z-10 w-full border-b border-line bg-crema/95">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-5 py-3 sm:gap-4 md:px-8">
@@ -283,10 +304,22 @@ export default function Landing() {
                 Lo que hoy te quita tiempo en la cocina y en la caja, y cómo queda con Pa&apos; llevar.
               </SectionHead>
               <ul className="grid gap-5 md:grid-cols-3">
-                {BEFORE_AFTER.map((item) => (
-                  <LiftCard data-reveal key={item.topic} className="card flex flex-col overflow-hidden">
-                    <h3 className="px-6 pt-6 font-display text-xl font-semibold text-barro-deep">{item.topic}</h3>
-                    <div className="flex flex-1 flex-col gap-2 px-6 pt-4 pb-6">
+                {BEFORE_AFTER.map(({ Icon, ...item }) => (
+                  <LiftCard
+                    data-reveal
+                    key={item.topic}
+                    className="card flex flex-col overflow-hidden md:row-span-3 md:grid md:grid-rows-subgrid md:gap-0"
+                  >
+                    <h3 className="flex items-center gap-3 px-6 pt-6 font-display text-xl font-semibold text-barro-deep">
+                      <span
+                        aria-hidden
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-maiz text-barro-deep"
+                      >
+                        <Icon className="size-5" />
+                      </span>
+                      {item.topic}
+                    </h3>
+                    <div className="flex flex-col gap-2 px-6 pt-4 pb-6">
                       <span className="badge w-fit bg-line text-cacao-suave">Antes</span>
                       <p className="leading-relaxed text-cacao-suave">{item.before}</p>
                     </div>
@@ -334,29 +367,41 @@ export default function Landing() {
                 llega a tu cuenta.
               </SectionHead>
               <ul className="grid gap-5 lg:grid-cols-3">
-                {PAYMENTS.map((pay) => (
+                {PAYMENTS.map(({ Icon, ...pay }) => (
                   <LiftCard
                     data-reveal
                     key={pay.name}
-                    className={`card flex flex-col gap-4 p-6 ${pay.ours ? "border-2 border-cilantro shadow-lift lg:-translate-y-2" : ""}`}
+                    className={`card flex flex-col gap-4 p-6 lg:row-span-4 lg:grid lg:grid-rows-subgrid ${pay.ours ? "border-2 border-cilantro shadow-lift lg:-translate-y-2" : ""}`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-display text-xl font-semibold text-barro-deep">{pay.name}</h3>
-                      {pay.ours ? <span className="badge bg-cilantro text-papel">Así cobras aquí</span> : null}
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center gap-3">
+                        <span
+                          aria-hidden
+                          className={`flex size-11 shrink-0 items-center justify-center rounded-full ${pay.ours ? "bg-cilantro text-papel" : "bg-maiz text-barro-deep"}`}
+                        >
+                          <Icon className="size-5" />
+                        </span>
+                        <h3 className="font-display text-xl font-semibold text-barro-deep">{pay.name}</h3>
+                      </div>
+                      {pay.ours ? <span className="badge w-fit bg-cilantro text-papel">Así cobras aquí</span> : null}
                     </div>
-                    <dl className="flex flex-col gap-3">
-                      <div>
-                        <dt className="text-sm text-cacao-suave">Comisión</dt>
-                        <dd className={`font-semibold ${pay.ours ? "text-cilantro" : "text-cacao"}`}>{pay.fee}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-sm text-cacao-suave">Sabes que pagó</dt>
-                        <dd className="font-semibold text-cacao">{pay.confirm}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-sm text-cacao-suave">Tu cliente necesita</dt>
-                        <dd className="font-semibold text-cacao">{pay.needs}</dd>
-                      </div>
+                    <dl className="contents">
+                      {[
+                        { label: "Comisión", value: pay.fee, RowIcon: IconPercent },
+                        { label: "Sabes que pagó", value: pay.confirm, RowIcon: IconBell },
+                        { label: "Tu cliente necesita", value: pay.needs, RowIcon: IconPeople },
+                      ].map(({ label, value, RowIcon }) => (
+                        <div key={label} className="border-t border-dashed border-line pt-3">
+                          <dt className="flex items-center gap-1.5 text-sm text-cacao-suave">
+                            <RowIcon className="size-4" />
+                            {label}
+                          </dt>
+                          <dd className="mt-1 flex items-start gap-1.5 font-semibold text-cacao">
+                            {pay.ours ? <IconCheck className="mt-0.5 size-5 shrink-0 text-cilantro" /> : null}
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
                     </dl>
                   </LiftCard>
                 ))}

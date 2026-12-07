@@ -8,100 +8,93 @@ import { useRef, type ComponentProps, type ReactNode } from "react";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
+const ANIMATED = "[data-hero],[data-hero-card],[data-papel],[data-reveal],[data-step],[data-bubble]";
+
 /**
- * GSAP anima la entrada (hero, pasos, chat, tarjetas) y el papel picado.
- * Todo usa gsap.from(): sin JS o con movimiento reducido, el contenido se queda visible y quieto.
+ * GSAP muestra lo que el CSS escondió: hero al cargar, lo demás al llegar con el scroll.
+ * Mueve con `translate` (no `transform`) para no pelear con los resortes de Motion.
  */
 export function LandingMotion({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
+      (window as { __landingMotion?: boolean }).__landingMotion = true;
       const mm = gsap.matchMedia();
+
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        const done = { clearProps: "transform,opacity,visibility" };
+        const hidden = (y: number) => ({ autoAlpha: 0, translate: `0 ${y}px` });
+        const shown = { autoAlpha: 1, translate: "0 0px", clearProps: "translate" };
 
         gsap
           .timeline({ defaults: { ease: "power3.out", duration: 0.7 } })
-          .from("[data-hero]", { y: 24, autoAlpha: 0, stagger: 0.1, ...done })
-          .from(
+          .fromTo("[data-papel]", hidden(-12), shown, 0)
+          .fromTo("[data-hero]", hidden(24), { ...shown, stagger: 0.1 }, 0.1)
+          .fromTo(
             "[data-hero-card]",
-            {
-              y: 48,
-              rotate: 6,
-              autoAlpha: 0,
-              duration: 0.9,
-              ease: "back.out(1.5)",
-              ...done,
-            },
-            "-=0.5",
+            { autoAlpha: 0, y: 48, rotation: 4 },
+            { autoAlpha: 1, y: 0, rotation: 0, duration: 0.9, ease: "back.out(1.4)", clearProps: "transform" },
+            0.4,
           );
 
-        gsap.to("[data-papel]", {
-          skewX: 1.2,
-          duration: 2.6,
-          ease: "sine.inOut",
-          yoyo: true,
-          repeat: -1,
-          transformOrigin: "50% 0%",
-        });
-
         ScrollTrigger.batch("[data-reveal]", {
-          start: "top 88%",
+          start: "top 90%",
           once: true,
-          onEnter: (els) =>
-            gsap.from(els, {
-              y: 28,
-              autoAlpha: 0,
-              duration: 0.6,
-              stagger: 0.1,
-              ease: "power2.out",
-              ...done,
-            }),
+          onEnter: (els) => {
+            gsap.fromTo(els, hidden(28), { ...shown, duration: 0.6, stagger: 0.1, ease: "power2.out" });
+          },
         });
 
         gsap.utils.toArray<HTMLElement>("[data-step]").forEach((step) => {
-          gsap.from(step, {
-            x: -20,
-            autoAlpha: 0,
-            duration: 0.6,
-            ease: "power2.out",
-            scrollTrigger: { trigger: step, start: "top 85%", once: true },
-            ...done,
-          });
+          gsap.fromTo(
+            step,
+            { autoAlpha: 0, translate: "-20px 0" },
+            {
+              autoAlpha: 1,
+              translate: "0px 0",
+              clearProps: "translate",
+              duration: 0.6,
+              ease: "power2.out",
+              scrollTrigger: { trigger: step, start: "top 88%", once: true },
+            },
+          );
           const line = step.querySelector("[data-step-line]");
           if (line) {
-            gsap.from(line, {
-              scaleY: 0,
-              transformOrigin: "50% 0%",
-              ease: "none",
-              scrollTrigger: {
-                trigger: step,
-                start: "top 70%",
-                end: "bottom 60%",
-                scrub: true,
+            gsap.fromTo(
+              line,
+              { scaleY: 0 },
+              {
+                scaleY: 1,
+                transformOrigin: "50% 0%",
+                ease: "none",
+                scrollTrigger: { trigger: step, start: "top 70%", end: "bottom 60%", scrub: 0.5 },
               },
-            });
+            );
           }
         });
 
         const bubbles = gsap.utils.toArray<HTMLElement>("[data-bubble]");
         if (bubbles.length) {
-          gsap.from(bubbles, {
-            y: 14,
-            scale: 0.92,
-            autoAlpha: 0,
-            duration: 0.45,
-            stagger: 0.45,
-            ease: "back.out(1.8)",
-            scrollTrigger: {
-              trigger: bubbles[0],
-              start: "top 80%",
-              once: true,
+          gsap.fromTo(
+            bubbles,
+            { autoAlpha: 0, translate: "0 14px" },
+            {
+              autoAlpha: 1,
+              translate: "0 0px",
+              clearProps: "translate",
+              duration: 0.45,
+              stagger: 0.4,
+              ease: "back.out(1.8)",
+              scrollTrigger: { trigger: bubbles[0], start: "top 85%", once: true },
             },
-            ...done,
-          });
+          );
         }
+      });
+
+      // Con movimiento reducido no hay animación: deja todo visible.
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        delete document.documentElement.dataset.motion;
+        gsap.set(root.current?.querySelectorAll(ANIMATED) ?? [], { clearProps: "all" });
       });
     },
     { scope: root },
