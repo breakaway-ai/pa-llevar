@@ -4,6 +4,8 @@ import {
   listPhoneNumbers,
   MetaError,
   subscribeWabaWebhook,
+  subscriptionAlreadyGone,
+  unsubscribeWabaApp,
   wabaIdFromToken,
 } from "./connect";
 
@@ -79,6 +81,24 @@ describe("subscribeWabaWebhook", () => {
       verify_token: "verify-me",
     });
     expect(calls.some((call) => call.url.includes("/register") || call.url.endsWith("/subscriptions"))).toBe(false);
+  });
+});
+
+describe("unsubscribeWabaApp", () => {
+  it("deletes only this WABA subscription", async () => {
+    const calls: { url: string; method?: string }[] = [];
+    const fetchImpl = route((url, init) => {
+      calls.push({ url, method: init?.method });
+      return { success: true };
+    });
+    await unsubscribeWabaApp({ wabaId: "998877", token: "bisu-token", graphVersion: "v25.0" }, fetchImpl);
+    expect(calls).toEqual([{ url: "https://graph.facebook.com/v25.0/998877/subscribed_apps", method: "DELETE" }]);
+    expect(calls.some((call) => call.url.includes("/register") || call.url.endsWith("/subscriptions"))).toBe(false);
+  });
+
+  it("treats an already removed subscription as gone", () => {
+    expect(subscriptionAlreadyGone("App is not subscribed to this WABA")).toBe(true);
+    expect(subscriptionAlreadyGone("token expired")).toBe(false);
   });
 });
 
