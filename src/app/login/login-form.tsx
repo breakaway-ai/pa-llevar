@@ -4,9 +4,15 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { browserDb } from "@/lib/db/client";
 
-export function LoginForm({ initialError = null }: { initialError?: string | null }) {
+export function LoginForm({
+  initialError = null,
+  initialSignup = false,
+}: {
+  initialError?: string | null;
+  initialSignup?: boolean;
+}) {
   const router = useRouter();
-  const [signup, setSignup] = useState(false);
+  const [signup, setSignup] = useState(initialSignup);
   const [error, setError] = useState<string | null>(initialError);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

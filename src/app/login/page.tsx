@@ -15,6 +15,7 @@ const puntos = [
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
   const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  const alta = (Array.isArray(params.alta) ? params.alta[0] : params.alta) === "1";
   return (
     <main className="flex flex-1 flex-col lg:grid lg:grid-cols-2">
       <aside className="hidden flex-col justify-between gap-10 bg-barro-deep p-12 text-papel lg:flex xl:p-16">
@@ -48,14 +49,19 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <BrandMark size={64} className="lg:hidden" />
             <h1 className="font-display text-title font-semibold tracking-tight text-barro-deep">
               <Wordmark className="lg:hidden" />
-              <span className="hidden lg:inline">Entra a tu panel</span>
+              <span className="hidden lg:inline">{alta ? "Crea tu cuenta" : "Entra a tu panel"}</span>
             </h1>
             <p className="max-w-xs text-base leading-relaxed text-cacao-suave lg:max-w-none">
               <span className="lg:hidden">Pedidos por WhatsApp, cobrados con CoDi. </span>
-              Entra con el correo y la contraseña de tu fonda.
+              {alta
+                ? "Con tu correo. Después le pones nombre a tu fonda."
+                : "Entra con el correo y la contraseña de tu fonda."}
             </p>
           </div>
-          <LoginForm initialError={error ? "No se pudo entrar. Intenta con tu correo y contraseña." : null} />
+          <LoginForm
+            initialSignup={alta}
+            initialError={error ? "No se pudo entrar. Intenta con tu correo y contraseña." : null}
+          />
         </div>
       </PublicFrame>
     </main>
