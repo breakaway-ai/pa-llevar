@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRestaurant } from "@/lib/auth";
-import { IconChat } from "@/components/icons";
+import { IconChat, IconReceipt } from "@/components/icons";
 import { BackLink, EmptyState, PhoneLink } from "@/components/ui";
 import { formatTime } from "@/lib/domain/time";
 import { conversationPause, getCustomer, isUuid, thread } from "@/lib/panel/queries";
 import { LiveRefresh } from "../../live-refresh";
+import { Composer } from "./composer";
 import { PauseButton } from "./pause-button";
 import { ScrollToEnd } from "./scroll-to-end";
 
@@ -32,63 +33,74 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
         : "El bot está en pausa.";
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex items-center gap-3">
+    // Fills the screen between the panel header and the bottom nav, so only the messages scroll.
+    <div className="mx-auto -mt-2 -mb-[5.75rem] flex h-[calc(100dvh-10rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-line bg-papel shadow-card lg:-mt-2 lg:-mb-20 lg:h-[calc(100dvh-8rem)]">
+      <header className="flex items-center gap-3 border-b border-line px-3 py-2.5">
         <BackLink href="/conversaciones" label="Volver a conversaciones" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-2xl font-semibold text-barro-deep">{customer.name}</h1>
-          {showPhone && customer.phone ? <PhoneLink phone={customer.phone} /> : null}
+          <h1 className="truncate font-display text-xl leading-tight font-semibold text-barro-deep">{customer.name}</h1>
+          {showPhone && customer.phone ? (
+            // The link keeps its 44px tap height; the negative margin just keeps it close to the name.
+            <div className="-mt-2.5 -mb-3">
+              <PhoneLink phone={customer.phone} />
+            </div>
+          ) : null}
         </div>
-        <Link href={`/clientes/${customer.id}`} className="btn btn-secondary h-11 shrink-0 px-3 text-sm whitespace-nowrap">
-          Ver pedidos
+        <Link
+          href={`/clientes/${customer.id}`}
+          aria-label="Ver pedidos"
+          title="Ver pedidos"
+          className="tap inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-papel text-cacao"
+        >
+          <IconReceipt className="size-5" />
         </Link>
       </header>
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3 py-2 ${
-          paused ? "bg-maiz text-maiz-deep" : "border border-line bg-papel text-cacao-suave"
+        className={`flex items-center justify-between gap-3 border-b border-line py-1.5 pr-2 pl-4 ${
+          paused ? "bg-maiz text-maiz-deep" : "bg-crema text-cacao-suave"
         }`}
       >
         <p className="min-w-0 flex-1 text-sm font-semibold">{pauseNote}</p>
         <PauseButton customerId={customer.id} paused={paused} />
       </div>
       <LiveRefresh table="messages" filter={`customer_id=eq.${customer.id}`} />
-      {messages.length === 0 ? (
-        <EmptyState title="Este chat está vacío" icon={<IconChat className="size-7" />}>
-          Todavía no hay mensajes con esta persona.
-        </EmptyState>
-      ) : (
-        <ol className="flex flex-col gap-2.5">
-          {messages.map((m) => {
-            const mine = m.actor === "owner";
-            const fromBot = !mine && m.direction === "out";
-            return (
-              <li
-                key={m.id}
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-card ${
-                  mine
-                    ? "self-end rounded-br-md bg-cilantro-soft text-cacao"
-                    : fromBot
-                      ? "self-end rounded-br-md bg-maiz text-cacao"
-                      : "self-start rounded-bl-md border border-line bg-papel"
-                }`}
-              >
-                <span className="sr-only">{mine ? "Tú: " : fromBot ? "Bot: " : "Cliente: "}</span>
-                {mine ? <p className="text-xs font-extrabold text-cilantro">Tú</p> : null}
-                <p className="whitespace-pre-wrap break-words">
-                  {m.body || (m.kind === "image" ? "Imagen" : m.kind === "text" ? "" : "Mensaje sin texto")}
-                </p>
-                <p className="mt-1 text-right text-xs font-semibold text-cacao-suave">
-                  <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
-                </p>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <p className="text-center text-xs font-semibold text-cacao-suave">
-        Si contestas desde la app de WhatsApp Business, el bot se pausa en este chat.
-      </p>
-      <ScrollToEnd count={messages.length} />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-crema px-3 py-4">
+        {messages.length === 0 ? (
+          <EmptyState title="Este chat está vacío" icon={<IconChat className="size-7" />}>
+            Todavía no hay mensajes con esta persona. Escríbele abajo.
+          </EmptyState>
+        ) : (
+          <ol className="flex flex-col gap-2.5">
+            {messages.map((m) => {
+              const mine = m.actor === "owner";
+              const fromBot = !mine && m.direction === "out";
+              return (
+                <li
+                  key={m.id}
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-card motion-safe:animate-rise sm:max-w-[75%] ${
+                    mine
+                      ? "self-end rounded-br-md bg-cilantro-soft text-cacao"
+                      : fromBot
+                        ? "self-end rounded-br-md bg-maiz text-cacao"
+                        : "self-start rounded-bl-md border border-line bg-papel"
+                  }`}
+                >
+                  <span className="sr-only">{mine ? "Tú: " : fromBot ? "Bot: " : "Cliente: "}</span>
+                  {mine ? <p className="text-xs font-extrabold text-cilantro">Tú</p> : null}
+                  <p className="whitespace-pre-wrap break-words">
+                    {m.body || (m.kind === "image" ? "Imagen" : m.kind === "text" ? "" : "Mensaje sin texto")}
+                  </p>
+                  <p className="mt-1 text-right text-xs font-semibold text-cacao-suave">
+                    <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <ScrollToEnd count={messages.length} />
+      </div>
+      <Composer customerId={customer.id} />
     </div>
   );
 }

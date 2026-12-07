@@ -21,7 +21,7 @@ export default async function WhatsAppPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex max-w-2xl flex-col gap-5">
       <PageHeader
         title="WhatsApp"
         lede="Conecta el WhatsApp Business que ya usas en el celular. El número se queda en la app y el bot contesta por la misma línea."
@@ -30,7 +30,7 @@ export default async function WhatsAppPage() {
       {connected ? (
         <section className="card flex flex-col gap-1 p-4">
           <p className="text-sm font-bold text-cacao-suave">Número conectado</p>
-          <p className="font-display text-2xl font-semibold text-barro-deep">{status.displayPhone ?? status.phoneNumberId}</p>
+          <p className="font-display text-figure font-semibold text-barro-deep tabular-nums">{status.displayPhone ?? status.phoneNumberId}</p>
           {status.connectedAt ? (
             <p className="text-sm text-cacao-suave">
               Desde <time dateTime={status.connectedAt}>{formatTime(status.connectedAt)}</time>
@@ -59,7 +59,7 @@ export default async function WhatsAppPage() {
           connected={connected}
         />
       ) : (
-        <section className="rounded-2xl bg-maiz p-4 text-sm text-maiz-deep">
+        <section className="notice p-4">
           <p className="font-extrabold">Faltan variables para conectar un número:</p>
           <ul className="mt-2 list-disc pl-5">
             {missing.map((name) => (

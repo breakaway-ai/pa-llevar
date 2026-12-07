@@ -26,19 +26,23 @@ export default async function CustomersPage() {
           que pide.
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="card max-w-3xl divide-y divide-line overflow-hidden">
           {customers.map((c) => (
             <li key={c.id}>
-              <Link href={`/clientes/${c.id}`} className="card flex items-center gap-3 p-3">
+              <Link href={`/clientes/${c.id}`} className="tap flex min-h-18 items-center gap-3 px-4 py-3">
                 <Avatar name={c.name} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold">{c.name}</p>
-                  <p className="truncate text-sm text-cacao-suave">
-                    {c.phone && c.phone !== c.name ? `${c.phone} · ` : ""}
+                  {c.phone && c.phone !== c.name ? (
+                    <p className="truncate text-sm text-cacao-suave tabular-nums">{c.phone}</p>
+                  ) : null}
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-display text-lg leading-tight font-semibold tabular-nums">{formatMXN(c.spentCents)}</p>
+                  <p className="text-sm text-cacao-suave">
                     {c.orders === 0 ? "Sin pedidos pagados" : c.orders === 1 ? "1 pedido" : `${c.orders} pedidos`}
                   </p>
                 </div>
-                <p className="shrink-0 font-display text-lg font-semibold tabular-nums">{formatMXN(c.spentCents)}</p>
               </Link>
             </li>
           ))}

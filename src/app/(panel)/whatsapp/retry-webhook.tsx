@@ -17,7 +17,7 @@ export function RetryWebhook() {
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" onClick={retry} disabled={pending} aria-busy={pending} className="btn btn-secondary w-full">
+      <button type="button" onClick={retry} disabled={pending} aria-busy={pending} className="btn btn-secondary w-full sm:w-auto sm:self-start">
         {pending ? "Reintentando…" : "Reintentar webhook"}
       </button>
       {error ? (

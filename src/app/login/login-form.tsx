@@ -29,11 +29,11 @@ export function LoginForm({ initialError = null }: { initialError?: string | nul
 
   return (
     <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
-      <label className="flex flex-col gap-1.5 text-sm font-bold text-cacao">
+      <label className="label">
         Correo
         <input name="email" type="email" required autoComplete="email" inputMode="email" className="field" />
       </label>
-      <label className="flex flex-col gap-1.5 text-sm font-bold text-cacao">
+      <label className="label">
         Contraseña
         <input name="password" type="password" required autoComplete="current-password" className="field" />
       </label>
@@ -42,7 +42,7 @@ export function LoginForm({ initialError = null }: { initialError?: string | nul
           {error}
         </p>
       ) : null}
-      <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary h-12 w-full text-base">
+      <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary btn-lg w-full">
         {busy ? "Entrando…" : "Entrar"}
       </button>
     </form>

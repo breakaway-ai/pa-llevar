@@ -27,7 +27,7 @@ function byCategory(dishes: MenuImageData["dishes"]) {
   return [...groups.entries()];
 }
 
-/** The menu image customers receive on WhatsApp: 1080 x 1350, grouped by category. Colors match docs/design.md (Satori cannot read the CSS variables). */
+/** The menu image customers receive on WhatsApp: 1080 x 1350, grouped by category. Colors match DESIGN.md (Satori cannot read the CSS variables). */
 export function renderMenuImage(data: MenuImageData): ImageResponse {
   const groups = byCategory(data.dishes);
   // Long menus get smaller type so every dish and price stays on the image.

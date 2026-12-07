@@ -97,3 +97,71 @@ export function IconBell({ className }: IconProps) {
     </Glyph>
   );
 }
+
+export function IconPlus({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M12 5.5v13M5.5 12h13" />
+    </Glyph>
+  );
+}
+
+export function IconCard({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <path d="M3.5 10h17M7 14.5h3" />
+    </Glyph>
+  );
+}
+
+export function IconBank({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M4 9.5 12 5l8 4.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M4 19.5h16" />
+    </Glyph>
+  );
+}
+
+export function IconPercent({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M18 6 6 18" />
+      <circle cx="7.5" cy="7.5" r="2" />
+      <circle cx="16.5" cy="16.5" r="2" />
+    </Glyph>
+  );
+}
+
+export function IconCheck({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Glyph>
+  );
+}
+
+export function IconSend({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M4.5 12 20 4.5 15.5 20l-3.5-6.5L4.5 12Z" />
+      <path d="m12 13.5 3.5-3.5" />
+    </Glyph>
+  );
+}
+
+export function IconPause({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M9 6v12M15 6v12" />
+    </Glyph>
+  );
+}
+
+export function IconPlay({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+    </Glyph>
+  );
+}

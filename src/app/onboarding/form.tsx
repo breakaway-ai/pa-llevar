@@ -19,7 +19,7 @@ export function OnboardingForm() {
 
   return (
     <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
-      <label className="flex flex-col gap-1.5 text-sm font-bold text-cacao">
+      <label className="label">
         Nombre de la fonda
         <input
           name="name"
@@ -36,7 +36,7 @@ export function OnboardingForm() {
           {error}
         </p>
       ) : null}
-      <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary h-12 w-full">
+      <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-primary btn-lg w-full">
         {pending ? "Creando…" : "Crear mi fonda"}
       </button>
     </form>

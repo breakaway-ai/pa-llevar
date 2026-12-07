@@ -108,6 +108,15 @@ export type PeyEventRow = {
   note: string | null;
 };
 
+export type ContactRequestRow = Base & {
+  name: string;
+  restaurant_name: string;
+  phone10: string;
+  email: string;
+  message: string;
+  handled_at: string | null;
+};
+
 type Auto = "id" | "created_at";
 
 export type Database = {
@@ -133,6 +142,7 @@ export type Database = {
       order_items: Table<OrderItemRow, Auto | "dish_id" | "notes">;
       charges: Table<ChargeRow, Auto | "pey_transaction_id" | "pey_qr_id" | "status" | "paid_at">;
       pey_events: Table<PeyEventRow, "created_at" | "note">;
+      contact_requests: Table<ContactRequestRow, Auto | "message" | "handled_at">;
     };
     Views: Record<string, never>;
     Functions: {

@@ -141,7 +141,7 @@ export function ConnectWhatsApp(props: {
         onClick={connect}
         disabled={!ready || busy}
         aria-busy={busy}
-        className="btn btn-cilantro h-12 w-full"
+        className="btn btn-cilantro btn-lg w-full sm:w-auto sm:self-start"
       >
         {busy ? "Conectando…" : props.connected ? "Reconectar WhatsApp" : "Conectar WhatsApp"}
       </button>
@@ -151,7 +151,7 @@ export function ConnectWhatsApp(props: {
         </p>
       ) : null}
       {warning ? (
-        <p role="status" className="rounded-2xl bg-maiz px-4 py-3 text-sm font-semibold text-maiz-deep">
+        <p role="status" className="notice">
           {warning}
         </p>
       ) : null}
