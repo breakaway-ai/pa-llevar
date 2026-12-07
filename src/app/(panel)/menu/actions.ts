@@ -32,6 +32,10 @@ export async function uploadMenuPhoto(formData: FormData): Promise<ActionResult>
   });
 }
 
+export async function startBlankMenu(): Promise<ActionResult> {
+  return run((restaurantId) => menuPanel().startBlank(restaurantId));
+}
+
 export async function saveDish(input: {
   dishId?: string;
   menuId?: string;

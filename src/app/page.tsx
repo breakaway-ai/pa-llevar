@@ -48,7 +48,7 @@ const STEPS = [
   {
     time: "13:03",
     title: "La cocina ve el pedido pagado",
-    text: "El pedido cambia a “Pagado” y suena el panel, sin recargar. Nadie revisa comprobantes.",
+    text: "El pedido cambia a “Pagado” en el panel, sin recargar. Nadie revisa comprobantes.",
   },
 ];
 
@@ -121,7 +121,7 @@ const PAYMENTS = [
     name: "CoDi con Pa' llevar",
     Icon: IconPhone,
     fee: "Sin comisión",
-    confirm: "Al instante: el pedido cambia a “Pagado” y suena el panel",
+    confirm: "Al instante: el pedido cambia a “Pagado” en el panel",
     needs: "WhatsApp y CoDi activo en la app de su banco",
     ours: true,
   },
@@ -339,7 +339,7 @@ export default function Landing() {
               <div className="grid gap-5 lg:grid-cols-3">
                 <article data-reveal className="card flex flex-col gap-5 p-6 lg:col-span-2">
                   <FeatureHead Icon={IconReceipt} title="Tablero de pedidos">
-                    Qué está pagado, qué espera cobro y qué ya entregaste. Suena cuando entra un pago nuevo.
+                    Qué está pagado, qué espera cobro y qué ya entregaste.
                   </FeatureHead>
                   <BoardPreview />
                 </article>
@@ -516,7 +516,7 @@ function KitchenCard() {
           <p className="border-t-2 border-dashed border-line pt-4 font-display text-4xl font-semibold tabular-nums">
             $195.00
           </p>
-          <p className="text-sm text-cacao-suave">Suena en cuanto el cliente autoriza el CoDi.</p>
+          <p className="text-sm text-cacao-suave">Cambia a “Pagado” en cuanto el cliente autoriza el CoDi.</p>
         </div>
       </div>
     </div>

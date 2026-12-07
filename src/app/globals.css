@@ -44,6 +44,20 @@
   --ease-salida: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --animate-rise: rise 260ms var(--ease-salida) both;
+  --animate-grow: grow 520ms var(--ease-salida) both;
+  --animate-stretch: stretch 520ms var(--ease-salida) both;
+
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  @keyframes stretch {
+    from {
+      transform: scaleX(0);
+    }
+  }
 
   @keyframes rise {
     from {
@@ -291,6 +305,33 @@
     box-shadow: var(--shadow-card);
   }
 
+  /* Kitchen ticket: paper with punched edges top and bottom (order-card.tsx). */
+  .ticket {
+    --punch: 6px;
+    --punch-gap: 18px;
+    background: var(--color-papel);
+    -webkit-mask:
+      radial-gradient(circle var(--punch) at 50% 0, transparent 96%, black) top / var(--punch-gap) 51% repeat-x,
+      radial-gradient(circle var(--punch) at 50% 100%, transparent 96%, black) bottom / var(--punch-gap) 51% repeat-x;
+    mask:
+      radial-gradient(circle var(--punch) at 50% 0, transparent 96%, black) top / var(--punch-gap) 51% repeat-x,
+      radial-gradient(circle var(--punch) at 50% 100%, transparent 96%, black) bottom / var(--punch-gap) 51% repeat-x;
+  }
+
+  .ticket-settled {
+    background: color-mix(in srgb, var(--color-papel) 55%, var(--color-line));
+  }
+
+  .ticket-rule {
+    border: 0;
+    border-top: 2px dashed var(--color-line);
+  }
+
+  .drop-shadow-ticket {
+    filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--color-cacao) 10%, transparent))
+      drop-shadow(0 10px 18px color-mix(in srgb, var(--color-cacao) 12%, transparent));
+  }
+
   .alert {
     border-radius: 1rem;
     border: 1px solid color-mix(in srgb, var(--color-chile) 28%, transparent);
@@ -418,6 +459,7 @@
 @media (forced-colors: active) {
   .btn,
   .card,
+  .ticket,
   .field,
   .badge,
   .empty,

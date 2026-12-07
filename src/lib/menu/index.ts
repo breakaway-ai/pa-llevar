@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { extractMenu, type MenuPhoto } from "./extract";
 import { renderMenuPng } from "./image";
 import { createMenuPanel, type MenuPanel } from "./panel";
@@ -18,6 +19,8 @@ export function menus(): MenuService {
         if (!data) throw new Error(`El menú ${menuId} no existe`);
         return renderMenuPng(data);
       },
+      // Edits answer right away; the WhatsApp image is redrawn once the response is sent.
+      defer: (task) => after(task),
     });
   }
   return service;
