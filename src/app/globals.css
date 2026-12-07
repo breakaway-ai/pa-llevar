@@ -26,6 +26,7 @@
   --color-chile: #8f2d2d;
   --color-chile-soft: #f8e4e0;
   --color-line: #e4d3c1;
+  --color-rosa: #b5175f;
 
   /* Escala tipográfica: fluida entre 360px y 1280px. */
   --text-hero: clamp(2.5rem, 1.6rem + 3.6vw, 4.5rem);
@@ -352,6 +353,35 @@
 
   .on-barro .text-link:hover {
     text-decoration-color: var(--color-maiz);
+  }
+}
+
+@layer components {
+  /* Franja de serape: separador decorativo, siempre aria-hidden. */
+  .serape {
+    height: 0.75rem;
+    border-radius: 999px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--color-barro) 0 2.25rem,
+      var(--color-maiz) 2.25rem 2.75rem,
+      var(--color-rosa) 2.75rem 4rem,
+      var(--color-papel) 4rem 4.25rem,
+      var(--color-cilantro) 4.25rem 5.25rem,
+      var(--color-maiz) 5.25rem 5.75rem,
+      var(--color-adobe) 5.75rem 7.5rem,
+      var(--color-maiz-deep) 7.5rem 8rem
+    );
+  }
+
+  /* Logo de marca en un solo color: la forma viene de la imagen, el color del texto. */
+  .logo-mono {
+    display: block;
+    background-color: currentColor;
+    mask-image: var(--logo);
+    mask-position: center;
+    mask-size: contain;
+    mask-repeat: no-repeat;
   }
 }
 

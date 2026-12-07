@@ -6,19 +6,19 @@ import { IconBack } from "./icons";
 export function PublicFrame({
   children,
   narrow = false,
+  padBottom = true,
 }: {
   children: ReactNode;
   narrow?: boolean;
+  /** Falso cuando el pie va fuera del frame (ancho completo). */
+  padBottom?: boolean;
 }) {
   return (
     <>
-      <div className="h-2 shrink-0 bg-barro" aria-hidden>
-        <div className="h-full w-2/5 bg-maiz" />
-      </div>
       <div
-        className={`mx-auto flex w-full flex-1 flex-col px-5 py-6 md:px-8 md:py-10 ${
-          narrow ? "max-w-md justify-center" : "max-w-6xl"
-        }`}
+        className={`mx-auto flex w-full flex-1 flex-col px-5 md:px-8 ${
+          padBottom ? "py-6 md:py-10" : "pt-6 md:pt-10"
+        } ${narrow ? "max-w-md justify-center" : "max-w-6xl"}`}
       >
         {children}
       </div>
@@ -28,24 +28,26 @@ export function PublicFrame({
 
 export function SiteFooter({ showPrivacy = true }: { showPrivacy?: boolean }) {
   return (
-    <footer className="mt-4 flex flex-col gap-1 border-t border-line pt-5 text-sm leading-relaxed text-cacao-suave sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <p className="flex items-center gap-2.5">
-        <BrandMark size={28} />
-        Hecho en México para el Hackatón México 2026.
-      </p>
-      {showPrivacy ? (
-        <p>
-          <Link href="/privacidad" className="text-link inline-flex min-h-11 items-center">
-            Aviso de privacidad
-          </Link>
+    <footer className="mt-4 w-full border-t border-line">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-5 pt-5 pb-6 text-sm leading-relaxed text-cacao-suave sm:flex-row sm:items-center sm:justify-between sm:gap-6 md:px-8 md:pb-10">
+        <p className="flex items-center gap-2.5">
+          <BrandMark size={28} />
+          Hecho en México para el Hackatón México 2026.
         </p>
-      ) : (
-        <p>
-          <Link href="/" className="text-link inline-flex min-h-11 items-center">
-            Volver al inicio
-          </Link>
-        </p>
-      )}
+        {showPrivacy ? (
+          <p>
+            <Link href="/privacidad" className="text-link inline-flex min-h-11 items-center">
+              Aviso de privacidad
+            </Link>
+          </p>
+        ) : (
+          <p>
+            <Link href="/" className="text-link inline-flex min-h-11 items-center">
+              Volver al inicio
+            </Link>
+          </p>
+        )}
+      </div>
     </footer>
   );
 }

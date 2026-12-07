@@ -60,6 +60,7 @@ Definición en `globals.css` (`@theme`). En TSX usa utilidades Tailwind derivada
 | `chile` | `#8F2D2D` | Error, cancelado, sin pagar. |
 | `chile-soft` | `#F8E4E0` | Fondo de error. |
 | `line` | `#E4D3C1` | Divisores y bordes de tarjeta, botón deshabilitado. No sirve como borde de campo (1.4:1). |
+| `rosa` | `#B5175F` | Rosa mexicano: etiquetas sobre los títulos de la landing, papel picado y serape. No para botones ni estados. |
 
 **Contraste:** `maiz` y `adobe` no son color de texto sobre `crema`. Sobre `barro-deep`, el texto es `papel` o `maiz`. Pedidos entregados/cancelados no usan opacidad global en la tarjeta (rompe contraste).
 
@@ -68,6 +69,14 @@ Definición en `globals.css` (`@theme`). En TSX usa utilidades Tailwind derivada
 ### Fondo de página
 
 `body` usa `crema` más dos gradientes radiales (adobe y maíz) del alto de una pantalla, sin repetirse. No reemplazar por blanco plano en pantallas nuevas.
+
+### Adornos mexicanos
+
+Solo en pantallas públicas y siempre `aria-hidden`; nunca cargan información.
+
+- **`PapelPicado`** (`brand.tsx`): guirnalda a todo el ancho bajo el encabezado de la landing y antes del pie. Si hay dos en la misma página, cada una lleva su `id`.
+- **`.serape`**: franja de rayas en tokens, como separador corto (p. ej. sobre “Con tecnología de”).
+- **`.logo-mono`**: logos de terceros (`public/logos/`) en un solo color con `mask-image` y `--logo`; el color viene de `text-*`. El PNG de CoDi usa `[mask-mode:luminance]`.
 
 ### Sombra
 
@@ -208,6 +217,12 @@ Poco y con significado. Solo se animan `transform`, `opacity` y colores; nunca `
 | Switch Hay/Agotado | la perilla se desliza con `translate-x`; el riel cambia de color | 200ms `ease-salida` |
 | Pedido o mensaje nuevo | `motion-safe:animate-rise`: aparece subiendo 6px | 260ms `ease-salida` |
 | Carga de pantalla del panel | `loading.tsx`: bloques con `motion-safe:animate-pulse` | — |
+
+**Landing** ([`src/app/_landing/animations.tsx`](src/app/_landing/animations.tsx)): más expresiva que el panel.
+
+- **GSAP + ScrollTrigger** (`LandingMotion`): entrada del hero (`data-hero`, `data-hero-card`), aparición al hacer scroll (`data-reveal`, `data-step`, `data-bubble`), línea de los pasos ligada al scroll (`data-step-line`) y vaivén del papel picado (`data-papel`). Solo `gsap.from()` dentro de `matchMedia("(prefers-reduced-motion: no-preference)")`: sin JS o con movimiento reducido todo queda visible y quieto.
+- **Motion** (`motion/react`): resortes de hover y tap en tarjetas (`LiftCard`) y logos (`LogoHover`), y el cambio formulario → “Solicitud enviada” con `AnimatePresence`. `MotionConfig reducedMotion="user"`.
+- El panel no usa GSAP ni Motion.
 
 `--ease-salida` = `cubic-bezier(0.2, 0.8, 0.2, 1)`. Con `prefers-reduced-motion: reduce` se apagan transiciones, animaciones, el hundido al presionar y el scroll suave. Sin script, todo el contenido es visible.
 
