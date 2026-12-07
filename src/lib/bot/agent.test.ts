@@ -1,26 +1,36 @@
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
-import { runAgent, type AgentContext, type AgentOrders, type LlmClient, type LlmResponse } from "./agent";
+import { runAgent, type AgentContext, type AgentOrders } from "./agent";
 
-const text = (value: string): LlmResponse => ({
-  stop_reason: "end_turn",
+type Generate = Awaited<ReturnType<MockLanguageModelV4["doGenerate"]>>;
+type Call = MockLanguageModelV4["doGenerateCalls"][number];
+
+const usage: Generate["usage"] = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 5, text: 5, reasoning: undefined },
+};
+
+const text = (value: string): Generate => ({
   content: [{ type: "text", text: value }],
+  finishReason: { unified: "stop", raw: undefined },
+  usage,
+  warnings: [],
 });
 
-const toolCall = (name: string, input: unknown, id = `tu_${name}`, say?: string): LlmResponse => ({
-  stop_reason: "tool_use",
-  content: [...(say ? [{ type: "text" as const, text: say }] : []), { type: "tool_use", id, name, input }],
+const toolCall = (toolName: string, input: unknown, toolCallId = `tu_${toolName}`): Generate => ({
+  content: [{ type: "tool-call", toolCallId, toolName, input: JSON.stringify(input) }],
+  finishReason: { unified: "tool-calls", raw: undefined },
+  usage,
+  warnings: [],
 });
 
-function scripted(...responses: LlmResponse[]) {
-  const requests: Parameters<LlmClient["create"]>[0][] = [];
+/** A model that answers with the given responses in order, repeating the last one. */
+function scripted(...responses: Generate[]) {
   let i = 0;
-  const llm: LlmClient = {
-    async create(req) {
-      requests.push(structuredClone(req));
-      return responses[Math.min(i++, responses.length - 1)];
-    },
-  };
-  return { llm, requests };
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => responses[Math.min(i++, responses.length - 1)],
+  });
+  return { model, calls: model.doGenerateCalls };
 }
 
 function fakeOrders() {
@@ -56,22 +66,26 @@ const ctx: AgentContext = {
   demo: false,
 };
 
-const lastToolResult = (req: Parameters<LlmClient["create"]>[0]) => {
-  const last = req.messages.at(-1)!;
-  if (!last.content || typeof last.content === "string") throw new Error("expected tool results");
-  const block = last.content[0];
-  if (block.type !== "tool_result") throw new Error("expected tool_result");
-  return { ...block, json: JSON.parse(String(block.content)) };
-};
+const system = (call: Call) => call.prompt.flatMap((m) => (m.role === "system" ? [m.content] : []));
+const turns = (call: Call) => call.prompt.filter((m) => m.role !== "system");
+
+/** The last tool result the model was sent. */
+function lastToolResult(call: Call) {
+  const last = call.prompt.at(-1)!;
+  if (last.role !== "tool") throw new Error("expected tool results");
+  const part = last.content.at(-1)!;
+  if (part.type !== "tool-result") throw new Error("expected tool-result");
+  return part;
+}
 
 describe("runAgent", () => {
-  it("runs set_order with the ids the model gave and returns the final text", async () => {
+  it("runs set_order for this customer and returns the final text", async () => {
     const orders = fakeOrders();
-    const { llm, requests } = scripted(
+    const { model, calls } = scripted(
       toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 2, notes: "sin cebolla" }], service: "llevar" }),
       text("Son 2 tortas para llevar, $120.00. ¿Confirmas?"),
     );
-    const { reply } = await runAgent(ctx, { llm, orders });
+    const { reply } = await runAgent(ctx, { model, orders });
     expect(reply).toBe("Son 2 tortas para llevar, $120.00. ¿Confirmas?");
     expect(orders.setDraft).toHaveBeenCalledWith({
       restaurantId: "rest-1",
@@ -80,81 +94,147 @@ describe("runAgent", () => {
       service: "llevar",
       tableLabel: undefined,
     });
-    expect(requests).toHaveLength(2);
-    const result = lastToolResult(requests[1]);
-    expect(result.tool_use_id).toBe("tu_set_order");
-    expect(result.json).toMatchObject({ ok: true, totalCents: 12000, total: "$120.00" });
+    expect(calls).toHaveLength(2);
+    const result = lastToolResult(calls[1]);
+    expect(result.toolCallId).toBe("tu_set_order");
+    expect(result.output).toMatchObject({
+      type: "json",
+      value: { ok: true, totalCents: 12000, total: "$120.00" },
+    });
   });
 
-  it("shows the model the menu with ids and what is sold out", async () => {
-    const { llm, requests } = scripted(text("Hola"));
-    await runAgent(ctx, { llm, orders: fakeOrders() });
-    const { system, tools, messages } = requests[0];
-    expect(system).toContain("Fonda Doña Mary");
-    expect(system).toContain("dish-torta");
-    expect(system).toContain("$60.00");
-    expect(system).toMatch(/dish-agua.*agotado/i);
-    expect(tools.map((t) => t.name)).toEqual(["set_order", "confirm_and_charge", "send_qr"]);
-    expect(messages).toEqual([{ role: "user", content: "Quiero dos tortas para llevar" }]);
+  it("shows the model the menu with ids and what is sold out, and caches that prompt", async () => {
+    const { model, calls } = scripted(text("Hola"));
+    await runAgent(ctx, { model, orders: fakeOrders() });
+    const [prompt, context] = system(calls[0]);
+    expect(prompt).toContain("Fonda Doña Mary");
+    expect(prompt).toContain("dish-torta");
+    expect(prompt).toContain("$60.00");
+    expect(prompt).toMatch(/dish-agua.*agotado/i);
+    expect(context).toMatch(/## Fecha y hora/);
+    expect(calls[0].prompt[0].providerOptions).toEqual({ anthropic: { cacheControl: { type: "ephemeral" } } });
+    expect(calls[0].prompt[1].providerOptions).toBeUndefined();
+    expect(calls[0].tools?.map((t) => t.name)).toEqual(["set_order", "confirm_and_charge", "send_qr"]);
+    expect(turns(calls[0])).toEqual([
+      { role: "user", content: [{ type: "text", text: "Quiero dos tortas para llevar" }] },
+    ]);
   });
 
   it("mentions the demo charge amount only in demo mode", async () => {
     const normal = scripted(text("Hola"));
-    await runAgent(ctx, { llm: normal.llm, orders: fakeOrders() });
-    expect(normal.requests[0].system).not.toMatch(/demostración/i);
+    await runAgent(ctx, { model: normal.model, orders: fakeOrders() });
+    expect(system(normal.calls[0])[0]).not.toMatch(/demostración/i);
     const demo = scripted(text("Hola"));
-    await runAgent({ ...ctx, demo: true, demoChargeCents: 1 }, { llm: demo.llm, orders: fakeOrders() });
-    expect(demo.requests[0].system).toMatch(/cargo real será de \$0\.01/);
+    await runAgent({ ...ctx, demo: true, demoChargeCents: 1 }, { model: demo.model, orders: fakeOrders() });
+    expect(system(demo.calls[0])[0]).toMatch(/cargo real será de \$0\.01/);
   });
 
   it("charges and sends the QR through the service", async () => {
     const orders = fakeOrders();
-    const { llm, requests } = scripted(
+    const { model, calls } = scripted(
       toolCall("confirm_and_charge", {}),
       toolCall("send_qr", {}),
       text("Listo, te mandé el cobro y también un QR."),
     );
-    await runAgent(ctx, { llm, orders });
+    await runAgent(ctx, { model, orders });
     expect(orders.confirmAndCharge).toHaveBeenCalledWith({ restaurantId: "rest-1", customerId: "cust-1" });
     expect(orders.requestQr).toHaveBeenCalledWith({ restaurantId: "rest-1", customerId: "cust-1" });
-    expect(lastToolResult(requests[1]).json).toEqual({ status: "charged", orderNumber: 7, chargedCents: 12000 });
+    expect(lastToolResult(calls[1]).output).toEqual({
+      type: "json",
+      value: { status: "charged", orderNumber: 7, chargedCents: 12000 },
+    });
   });
 
-  it("stops after 5 rounds of tools and still answers", async () => {
+  it("lets the last of 6 steps answer but not run tools", async () => {
     const orders = fakeOrders();
-    const { llm, requests } = scripted(toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }] }));
-    const { reply } = await runAgent(ctx, { llm, orders });
+    const set = toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }] });
+    const { model, calls } = scripted(set, set, set, set, set, text("¿Me repites tu pedido?"));
+    const { reply } = await runAgent(ctx, { model, orders });
+    expect(calls).toHaveLength(6);
     expect(orders.setDraft).toHaveBeenCalledTimes(5);
-    expect(requests).toHaveLength(6);
-    expect(reply.length).toBeGreaterThan(0);
+    expect(calls[5].toolChoice).toEqual({ type: "none" });
+    expect(calls[5].tools ?? []).toEqual([]);
+    expect(reply).toBe("¿Me repites tu pedido?");
   });
 
-  it("answers unknown tools with an error and keeps going", async () => {
-    const { llm, requests } = scripted(toolCall("delete_everything", {}), text("Perdón, ¿qué te sirvo?"));
-    const { reply } = await runAgent(ctx, { llm, orders: fakeOrders() });
-    expect(reply).toBe("Perdón, ¿qué te sirvo?");
-    expect(lastToolResult(requests[1]).json).toEqual({ error: "unknown_tool" });
+  it("never charges on the last step, even if the model tries", async () => {
+    const orders = fakeOrders();
+    const set = toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }] });
+    const { model } = scripted(set, set, set, set, set, toolCall("confirm_and_charge", {}));
+    await expect(runAgent(ctx, { model, orders })).rejects.toThrow();
+    expect(orders.confirmAndCharge).not.toHaveBeenCalled();
+  });
+
+  it("accepts null fields and a numeric table from the model", async () => {
+    const orders = fakeOrders();
+    const { model } = scripted(
+      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1, notes: null }], service: "mesa", table: 4 }),
+      text("Listo"),
+    );
+    await runAgent(ctx, { model, orders });
+    expect(orders.setDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [{ dishId: "dish-torta", qty: 1, notes: undefined }], service: "mesa", tableLabel: "4" }),
+    );
   });
 
   it("reports malformed tool input instead of calling the service", async () => {
     const orders = fakeOrders();
-    const { llm, requests } = scripted(toolCall("set_order", { items: "dos tortas" }), text("¿Me repites?"));
-    await runAgent(ctx, { llm, orders });
+    const { model, calls } = scripted(toolCall("set_order", { items: "dos tortas" }), text("¿Me repites?"));
+    const { reply } = await runAgent(ctx, { model, orders });
+    expect(reply).toBe("¿Me repites?");
     expect(orders.setDraft).not.toHaveBeenCalled();
-    expect(lastToolResult(requests[1]).json).toMatchObject({ error: "invalid_input" });
+    expect(lastToolResult(calls[1]).output.type).toMatch(/^error/);
   });
 
   it("turns a failing tool into an error result rather than crashing", async () => {
     const orders = fakeOrders();
     orders.confirmAndCharge.mockRejectedValueOnce(new Error("db down"));
-    const { llm, requests } = scripted(toolCall("confirm_and_charge", {}), text("Tuve un problema con el cobro."));
-    const { reply } = await runAgent(ctx, { llm, orders });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { model, calls } = scripted(toolCall("confirm_and_charge", {}), text("Tuve un problema con el cobro."));
+    const { reply } = await runAgent(ctx, { model, orders });
     expect(reply).toBe("Tuve un problema con el cobro.");
-    expect(lastToolResult(requests[1])).toMatchObject({ is_error: true });
+    expect(lastToolResult(calls[1]).output.type).toMatch(/^error/);
+    error.mockRestore();
+  });
+
+  it("returns the whole turn, tool calls included, to store with the reply", async () => {
+    const { model } = scripted(
+      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 2 }] }),
+      text("Son $120.00. ¿Confirmas?"),
+    );
+    const { messages } = await runAgent(ctx, { model, orders: fakeOrders() });
+    expect(messages.map((m) => m.role)).toEqual(["assistant", "tool", "assistant"]);
+    expect(messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Son $120.00. ¿Confirmas?" }],
+    });
+  });
+
+  it("replays a stored turn instead of its text", async () => {
+    const { model, calls } = scripted(text("Listo"));
+    await runAgent(
+      {
+        ...ctx,
+        history: [
+          { role: "user", text: "Dos tortas" },
+          {
+            role: "assistant",
+            text: "texto viejo",
+            messages: [{ role: "assistant", content: [{ type: "text", text: "Son $120.00. ¿Confirmas?" }] }],
+          },
+          { role: "user", text: "Sí" },
+        ],
+      },
+      { model, orders: fakeOrders() },
+    );
+    expect(turns(calls[0])[1]).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Son $120.00. ¿Confirmas?" }],
+    });
   });
 
   it("starts the conversation at the first customer message and skips empty ones", async () => {
-    const { llm, requests } = scripted(text("Hola"));
+    const { model, calls } = scripted(text("Hola"));
     await runAgent(
       {
         ...ctx,
@@ -166,17 +246,51 @@ describe("runAgent", () => {
           { role: "user", text: "Una torta" },
         ],
       },
-      { llm, orders: fakeOrders() },
+      { model, orders: fakeOrders() },
     );
-    expect(requests[0].messages).toEqual([
-      { role: "user", content: "Hola" },
-      { role: "assistant", content: "¡Hola! ¿Qué te sirvo?" },
-      { role: "user", content: "Una torta" },
+    expect(turns(calls[0])).toEqual([
+      { role: "user", content: [{ type: "text", text: "Hola" }] },
+      { role: "assistant", content: [{ type: "text", text: "¡Hola! ¿Qué te sirvo?" }] },
+      { role: "user", content: [{ type: "text", text: "Una torta" }] },
     ]);
   });
 
-  it("throws when the model refuses or says nothing", async () => {
-    const refused = scripted({ stop_reason: "refusal", content: [] });
-    await expect(runAgent(ctx, { llm: refused.llm, orders: fakeOrders() })).rejects.toThrow();
+  it("tells the model the time and the real state of the customer's orders", async () => {
+    const { model, calls } = scripted(text("Tu pedido ya se entregó"));
+    await runAgent(
+      {
+        ...ctx,
+        now: new Date("2026-12-06T19:05:00Z"),
+        history: [
+          { role: "user", text: "Dos tortas", at: "2026-12-05T20:00:00Z" },
+          { role: "assistant", text: "Listo", at: "2026-12-05T20:01:00Z" },
+          { role: "user", text: "¿Ya está mi pedido?", at: "2026-12-06T19:04:00Z" },
+        ],
+        orders: [
+          {
+            number: 7,
+            status: "delivered",
+            totalCents: 12000,
+            createdAt: "2026-12-05T20:02:00Z",
+            paidAt: "2026-12-05T20:03:00Z",
+            items: ["2 Torta de milanesa"],
+          },
+        ],
+      },
+      { model, orders: fakeOrders() },
+    );
+    const context = system(calls[0])[1];
+    expect(context).toContain("domingo, 6 de diciembre, 1:05 p.m.");
+    expect(context).toMatch(/Pedido #7, hecho el sábado, 5 de diciembre.*ya se entregó.*2 Torta de milanesa.*\$120\.00/);
+    expect(turns(calls[0])[0]).toEqual({
+      role: "user",
+      content: [{ type: "text", text: "[sábado, 5 de diciembre, 2:00 p.m.] Dos tortas" }],
+    });
+    expect(turns(calls[0])[1]).toEqual({ role: "assistant", content: [{ type: "text", text: "Listo" }] });
+  });
+
+  it("throws when the model says nothing", async () => {
+    const { model } = scripted({ ...text(""), content: [] });
+    await expect(runAgent(ctx, { model, orders: fakeOrders() })).rejects.toThrow();
   });
 });

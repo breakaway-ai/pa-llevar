@@ -1,5 +1,9 @@
+import { modelMessageSchema } from "ai";
+import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import type { BotRepo } from "./handle";
+
+const storedTurn = z.array(modelMessageSchema).min(1);
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`${what}: ${error.message}`);
@@ -64,7 +68,7 @@ export function supabaseBotRepo(): BotRepo {
     async history(customerId, limit) {
       const { data, error } = await db
         .from("messages")
-        .select("direction, body, actor")
+        .select("direction, body, actor, created_at, model_messages")
         .eq("customer_id", customerId)
         .order("created_at", { ascending: false })
         .limit(limit);
@@ -74,7 +78,38 @@ export function supabaseBotRepo(): BotRepo {
         .map((m) => ({
           role: m.direction === "in" ? ("user" as const) : ("assistant" as const),
           text: m.actor === "owner" ? `[La dueña contestó por WhatsApp]: ${m.body}` : m.body,
+          at: m.created_at,
+          // A turn saved by an older SDK, or by hand, falls back to its text.
+          messages: m.model_messages ? storedTurn.safeParse(m.model_messages).data : undefined,
         }));
+    },
+
+    async recentOrders(customerId, limit) {
+      const orders = await db
+        .from("orders")
+        .select("id, number, status, total_cents, created_at, paid_at")
+        .eq("customer_id", customerId)
+        .neq("status", "draft")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (orders.error) fail("No se pudieron leer los pedidos del cliente", orders.error);
+      if (orders.data.length === 0) return [];
+      const items = await db
+        .from("order_items")
+        .select("order_id, dish_name, qty")
+        .in(
+          "order_id",
+          orders.data.map((o) => o.id),
+        );
+      if (items.error) fail("No se pudieron leer los platillos de los pedidos", items.error);
+      return orders.data.map((o) => ({
+        number: o.number,
+        status: o.status,
+        totalCents: o.total_cents,
+        createdAt: o.created_at,
+        paidAt: o.paid_at,
+        items: items.data.filter((i) => i.order_id === o.id).map((i) => `${i.qty} ${i.dish_name}`),
+      }));
     },
 
     async isPaused(customerId, now) {
@@ -98,6 +133,7 @@ export function supabaseBotRepo(): BotRepo {
         kind: p.kind,
         body: p.body,
         wa_message_id: p.waMessageId,
+        model_messages: p.modelMessages ?? null,
       });
       if (error) fail("No se pudo guardar el mensaje enviado", error);
     },

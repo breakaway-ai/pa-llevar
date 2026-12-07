@@ -8,7 +8,7 @@ Este documento describe lo que se agregó encima del MVP que ya está en `main`.
 2. **WhatsApp por restaurante.** Cada fonda conecta su propio número con Meta Embedded Signup **v4** y coexistencia (`featureType: whatsapp_business_app_onboarding`, `sessionInfoVersion: 3`). No se manda `extras.version`: v2 y v3 están deprecados y la versión la define la configuración del Embedded Signup Builder (`META_EMBEDDED_SIGNUP_CONFIG_ID`). El token se guarda cifrado en `whatsapp_credentials`. El número, el WABA y el teléfono visible quedan en `restaurants`. El webhook se registra **por WABA** con `override_callback_uri`. No se llama `POST /{app-id}/subscriptions` ni `POST /{phone-number-id}/register` (en coexistencia el número se queda en la app de WhatsApp Business).
 3. **Pausa del bot.** Un `smb_message_echoes` (el dueño contestó desde la app) guarda el mensaje como suyo y pausa ese chat `BOT_PAUSE_MINUTES` (30 por defecto). En el hilo hay un botón **Pausar bot** / **Reanudar bot** que pausa hasta que se reanude, aunque no haya llegado un eco.
 4. **Variables por funcionalidad.** `src/lib/env.ts` solo exige Supabase para arrancar. Claude, pey y WhatsApp se validan cuando se usan. Sin credencial de Claude el panel abre; falla al leer una foto del menú o al contestar un chat.
-5. **Claude por Vercel AI Gateway.** El bot y el lector del menú siguen en `@anthropic-ai/sdk`, con `baseURL` `https://ai-gateway.vercel.sh`. La foto (jpeg, png o webp) y la salida estructurada (`zodOutputFormat` → `output_config.format`) van por ese mismo cliente.
+5. **Claude por AI SDK y AI Gateway.** El bot (`ToolLoopAgent`) y el lector del menú (`generateText` con `Output.object`) usan el AI SDK; el modelo es un id `proveedor/modelo` que resuelve AI Gateway. La foto (jpeg, png o webp) va como parte `file` del mensaje.
 6. **Onboarding, sin Google.** El login con Google se descartó: no hay botón ni hay que crear un cliente de OAuth. Se entra con correo y contraseña. Si el usuario no tiene fila en `memberships`, `/onboarding` crea el restaurante y la membresía. La demo del jurado sigue entrando con el usuario de prueba. `/auth/callback` puede quedar en el repo, pero no forma parte de la interfaz.
 
 ## Arquitectura
@@ -26,7 +26,8 @@ PEY_MODE=mock   pedidos ──▶ ids mock_* ──▶ /api/dev/pey/confirm (fir
 | Pieza | Dónde |
 | --- | --- |
 | Validación de env | `src/lib/env.ts` |
-| Cliente de Claude (gateway u API directa) | `src/lib/claude.ts`, `src/lib/bot/llm.ts`, `src/lib/menu/reader.ts` |
+| Bot con AI SDK y AI Gateway | `src/lib/bot/agent.ts`, `src/lib/bot/prompt.ts` |
+| Lector del menú con AI SDK | `src/lib/menu/reader.ts` |
 | Cobro falso y firma | `src/lib/pey/client.ts`, `src/lib/pey/sign.ts`, `src/lib/pey/mock.ts` |
 | Confirmar un cobro a mano | `src/app/api/dev/pey/confirm/route.ts` y el botón en Pedidos |
 | Embedded Signup | `src/lib/whatsapp/connect.ts`, `src/app/(panel)/whatsapp/` |
@@ -74,31 +75,21 @@ También acepta `{"chargeId":"..."}`. Responde 404 si `PEY_MODE` no es `mock`, y
 
 Supabase sigue siendo obligatorio. Claude solo al extraer el menú o contestar. `PEY_API_KEY` solo con `PEY_MODE=live`. `WHATSAPP_TOKEN` solo si esa fonda no tiene token propio.
 
-## Claude: gateway y respaldo
+## Claude: AI Gateway
 
-El id de modelo del gateway es `proveedor/modelo`, con punto en la versión. El que usa el repo es `anthropic/claude-opus-5.5`, el equivalente de `claude-opus-5-5` en `GET https://ai-gateway.vercel.sh/v1/models` (visión y salida estructurada). No inventes otro slug: si cambias de modelo, copia el `id` de ese catálogo.
+El id de modelo del gateway es `proveedor/modelo`, con punto en la versión. El repo usa `anthropic/claude-sonnet-5.5` para el bot y para leer el menú (visión, herramientas y salida estructurada). No inventes otro slug: si cambias de modelo, copia el `id` de `GET https://ai-gateway.vercel.sh/v1/models`.
 
-Orden de credenciales. Gana la primera que exista:
+Credenciales. Gana la primera que exista:
 
-1. `AI_GATEWAY_API_KEY`. La llamada sale por el gateway.
-2. OIDC de Vercel, si no hay llave. En un deployment el token llega en cada request (`x-vercel-oidc-token`) y el código lo lee con `getVercelOidcToken()` de `@vercel/oidc`. En local, `vercel env pull` deja `VERCEL_OIDC_TOKEN`. No hace falta crear esa variable en el dashboard.
-3. `ANTHROPIC_API_KEY`. Respaldo directo a `api.anthropic.com`, sin gateway. El modelo es `ANTHROPIC_MODEL` (default `claude-opus-5-5`).
+1. `AI_GATEWAY_API_KEY`.
+2. OIDC de Vercel, si no hay llave. En un deployment el token llega solo. En local, `vercel env pull` deja `VERCEL_OIDC_TOKEN` (vence a las 12 horas).
 
-El modelo del gateway es `AI_GATEWAY_MODEL`. Si no está, se reutiliza `ANTHROPIC_MODEL` cuando ya trae forma `proveedor/modelo`. Si `ANTHROPIC_MODEL` es `claude-opus-5-5` o no está, el gateway usa `anthropic/claude-opus-5.5`. Otro id directo (con guiones) no se traduce: hay que poner `AI_GATEWAY_MODEL`.
-
-En Vercel, para el camino del gateway:
+No hay respaldo directo a Anthropic: sin llave ni OIDC, el bot y la lectura del menú fallan con un error que nombra esas variables.
 
 | Variable | Valor |
 | --- | --- |
 | `AI_GATEWAY_API_KEY` | La llave del AI Gateway. Si la omites, el deployment usa OIDC. |
-| `AI_GATEWAY_MODEL` | `anthropic/claude-opus-5.5`. Opcional: ese es el default. |
-
-Respaldo, solo si no hay llave ni OIDC:
-
-| Variable | Valor |
-| --- | --- |
-| `ANTHROPIC_API_KEY` | La llave de Anthropic. |
-| `ANTHROPIC_MODEL` | `claude-opus-5-5`. Opcional: ese es el default del modo directo. |
+| `AI_GATEWAY_MODEL` | `anthropic/claude-sonnet-5.5`. Opcional: ese es el default. |
 
 ## Pasos manuales que el código no puede hacer
 
