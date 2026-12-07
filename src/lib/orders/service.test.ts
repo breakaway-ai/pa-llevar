@@ -439,3 +439,41 @@ describe("final review fixes", () => {
     );
   });
 });
+
+describe("thankForDelivery", () => {
+  async function delivered(s: Ctx) {
+    await fullOrder(s);
+    await s.confirmAndCharge(ids);
+    await s.markPaid(s.store.charges[0].id);
+    await s.store.repo.moveOrder(s.store.orders[0].id, ["paid"], "delivered");
+    s.wa.sendText.mockClear();
+    return s.store.orders[0].id;
+  }
+
+  it("stays quiet unless the fonda turned it on", async () => {
+    const s = setup();
+    await s.thankForDelivery(await delivered(s));
+    expect(s.wa.sendText).not.toHaveBeenCalled();
+  });
+
+  it("thanks the customer with the review link and keeps it in the chat", async () => {
+    const s = setup();
+    const orderId = await delivered(s);
+    Object.assign(s.store.restaurants[0], { thankOnDelivery: true, googleReviewUrl: "https://g.page/r/abc/review" });
+    await s.thankForDelivery(orderId);
+    expect(s.wa.sendText).toHaveBeenCalledWith(
+      "PNID1",
+      "5215512345678",
+      "🙏 ¡Gracias por tu pedido #1! Que lo disfrutes, te esperamos pronto en Fonda Doña Mary.\n\nSi te gustó, nos ayudas mucho con una reseña en Google: https://g.page/r/abc/review",
+    );
+    expect(s.store.outbound.at(-1)?.body).toContain("reseña en Google");
+  });
+
+  it("does nothing for an order that is not delivered", async () => {
+    const s = setup();
+    await fullOrder(s);
+    Object.assign(s.store.restaurants[0], { thankOnDelivery: true });
+    await s.thankForDelivery(s.store.orders[0].id);
+    expect(s.wa.sendText).not.toHaveBeenCalled();
+  });
+});

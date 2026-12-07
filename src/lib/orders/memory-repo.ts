@@ -112,5 +112,5 @@ export function memoryOrdersRepo(seed: {
     },
   };
 
-  return { repo, orders, lines, charges, outbound, uploads };
+  return { repo, restaurants: seed.restaurants, orders, lines, charges, outbound, uploads };
 }

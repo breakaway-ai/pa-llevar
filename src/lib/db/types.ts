@@ -24,6 +24,8 @@ export type RestaurantRow = Base & {
   wa_waba_id: string | null;
   wa_display_phone: string | null;
   wa_connected_at: string | null;
+  thank_on_delivery: boolean;
+  google_review_url: string | null;
 };
 export type WhatsAppCredentialRow = {
   restaurant_id: string;
@@ -126,7 +128,7 @@ export type Database = {
     Tables: {
       restaurants: Table<
         RestaurantRow,
-        Auto | "wa_phone_number_id" | "pey_bank_account_id" | "wa_waba_id" | "wa_display_phone" | "wa_connected_at"
+        Auto | "wa_phone_number_id" | "pey_bank_account_id" | "wa_waba_id" | "wa_display_phone" | "wa_connected_at" | "thank_on_delivery" | "google_review_url"
       >;
       whatsapp_credentials: Table<
         WhatsAppCredentialRow,
