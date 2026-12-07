@@ -1,15 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireRestaurant } from "@/lib/auth";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/secret";
 import { adminDb } from "@/lib/db/admin";
-import { requireMetaSignup } from "@/lib/env";
+import { requireMetaSignup, whatsAppGraphVersion } from "@/lib/env";
 import {
   exchangeEmbeddedSignupCode,
   listPhoneNumbers,
   MetaError,
   subscribeWabaWebhook,
+  subscriptionAlreadyGone,
+  unsubscribeWabaApp,
   wabaIdFromToken,
 } from "@/lib/whatsapp/connect";
 
@@ -152,4 +155,66 @@ export async function retryWebhook(): Promise<ConnectResult> {
   }
   revalidatePath("/whatsapp");
   return { ok: true };
+}
+
+function withoutSecret(text: string, secret: string): string {
+  const clean = secret ? text.split(secret).join("").trim() : text.trim();
+  return clean || "No se pudo avisar a Meta";
+}
+
+/**
+ * Drops this fonda’s WhatsApp link the way Talkflow does: unsubscribe the WABA,
+ * then delete the token and the number. Chats and orders stay. The phone is
+ * not deregistered, and the app-level webhook is not touched. A Meta failure
+ * still clears the local link so the number is not stuck.
+ */
+export async function disconnectWhatsApp(): Promise<ConnectResult> {
+  const { restaurant } = await requireRestaurant();
+  const db = adminDb();
+  const [restaurantRow, credential] = await Promise.all([
+    db
+      .from("restaurants")
+      .select("wa_waba_id, wa_phone_number_id")
+      .eq("id", restaurant.id)
+      .maybeSingle(),
+    db.from("whatsapp_credentials").select("access_token").eq("restaurant_id", restaurant.id).maybeSingle(),
+  ]);
+  if (restaurantRow.error || credential.error) return { ok: false, error: "No se pudo leer la conexión" };
+  const wabaId = restaurantRow.data?.wa_waba_id ?? null;
+  const phoneId = restaurantRow.data?.wa_phone_number_id ?? null;
+  const stored = credential.data?.access_token ?? null;
+  if (!wabaId && !phoneId && !stored) return { ok: false, error: "Esta fonda no tiene un número conectado." };
+
+  let partial = false;
+  if (wabaId && stored) {
+    let token = "";
+    try {
+      token = decryptSecret(stored);
+      await unsubscribeWabaApp({ wabaId, token, graphVersion: whatsAppGraphVersion() });
+    } catch (err) {
+      if (!subscriptionAlreadyGone(message(err))) {
+        partial = true;
+        console.error("[whatsapp] no se pudo quitar la suscripción", withoutSecret(message(err), token));
+      }
+    }
+  } else if (wabaId) {
+    partial = true;
+  }
+
+  const removed = await db.from("whatsapp_credentials").delete().eq("restaurant_id", restaurant.id);
+  if (removed.error) return { ok: false, error: "No se pudo borrar el token de WhatsApp" };
+  const cleared = await db
+    .from("restaurants")
+    .update({
+      wa_phone_number_id: null,
+      wa_waba_id: null,
+      wa_display_phone: null,
+      wa_connected_at: null,
+    })
+    .eq("id", restaurant.id);
+  if (cleared.error) return { ok: false, error: "No se pudo soltar el número" };
+
+  revalidatePath("/whatsapp");
+  revalidatePath("/ajustes");
+  redirect(partial ? "/whatsapp?desconectado=parcial" : "/whatsapp?desconectado=1");
 }

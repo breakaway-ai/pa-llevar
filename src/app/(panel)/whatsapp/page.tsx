@@ -5,11 +5,14 @@ import { requireRestaurant } from "@/lib/auth";
 import { formatTime } from "@/lib/domain/time";
 import { whatsappStatus } from "@/lib/whatsapp/status";
 import { ConnectWhatsApp } from "./connect-button";
+import { DisconnectWhatsApp } from "./disconnect-button";
 import { RetryWebhook } from "./retry-webhook";
 
 export const metadata = { title: "WhatsApp · Pa' llevar" };
 
-export default async function WhatsAppPage() {
+export default async function WhatsAppPage({ searchParams }: PageProps<"/whatsapp">) {
+  const params = await searchParams;
+  const disconnected = (Array.isArray(params.desconectado) ? params.desconectado[0] : params.desconectado) ?? null;
   const { restaurant } = await requireRestaurant();
   const status = await whatsappStatus(restaurant.id);
   const missing = missingMetaSignup();
@@ -26,6 +29,18 @@ export default async function WhatsAppPage() {
         title="WhatsApp"
         lede="Conecta el WhatsApp Business que ya usas en el celular. El número se queda en la app y el bot contesta por la misma línea."
       />
+
+      {disconnected === "1" ? (
+        <p role="status" className="notice">
+          WhatsApp desconectado. El número sigue en tu celular y lo puedes volver a conectar.
+        </p>
+      ) : null}
+      {disconnected === "parcial" ? (
+        <p role="status" className="notice">
+          El número ya no está ligado a esta fonda. Meta no confirmó la baja. Si siguen llegando mensajes aquí,
+          quita la app también desde el administrador de WhatsApp.
+        </p>
+      ) : null}
 
       {connected ? (
         <section className="card flex flex-col gap-1 p-4">
@@ -70,6 +85,8 @@ export default async function WhatsAppPage() {
           </ul>
         </section>
       )}
+
+      {connected ? <DisconnectWhatsApp /> : null}
 
       {connected && !status.webhookAt ? <RetryWebhook /> : null}
 

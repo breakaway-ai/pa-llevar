@@ -134,7 +134,6 @@ const TECH = [
     src: "/logos/codi.png",
     className: "size-20 -my-4 [mask-mode:luminance]",
   },
-  { name: "Claude", src: "/logos/claude.svg", className: "h-7 w-32" },
 ];
 
 const FAQ = [

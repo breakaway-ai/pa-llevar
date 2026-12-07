@@ -123,3 +123,26 @@ export async function subscribeWabaWebhook(
   });
   await readGraph(override);
 }
+
+/**
+ * Removes this app from one WABA. The phone stays registered on WhatsApp
+ * Business, and the app-level webhook is never touched.
+ */
+export async function unsubscribeWabaApp(
+  args: { wabaId: string; token: string; graphVersion: string },
+  fetchImpl: FetchLike = fetch,
+): Promise<void> {
+  const url = `https://graph.facebook.com/${args.graphVersion}/${graphId(args.wabaId, "WABA")}/subscribed_apps`;
+  const res = await fetchImpl(url, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${args.token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  await readGraph(res);
+}
+
+/** Meta already dropped the subscription, so a second disconnect can finish locally. */
+export function subscriptionAlreadyGone(message: string): boolean {
+  return /not subscribed|is not subscribed|isn't subscribed|no subscription/i.test(message);
+}
