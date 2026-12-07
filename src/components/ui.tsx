@@ -52,10 +52,13 @@ export function SiteFooter({ showPrivacy = true }: { showPrivacy?: boolean }) {
   );
 }
 
-export function PageHeader({ title, lede }: { title: string; lede?: string }) {
+export function PageHeader({ title, lede, badge }: { title: string; lede?: string; badge?: ReactNode }) {
   return (
     <header className="flex flex-col gap-1.5">
-      <h1 className="font-display text-title font-semibold tracking-tight text-barro-deep">{title}</h1>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="font-display text-title font-semibold tracking-tight text-barro-deep">{title}</h1>
+        {badge}
+      </div>
       {lede ? <p className="max-w-[60ch] text-base leading-relaxed text-cacao-suave">{lede}</p> : null}
     </header>
   );

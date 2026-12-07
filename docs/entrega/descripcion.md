@@ -13,7 +13,7 @@ Pa' llevar es un mesero y cajero con inteligencia artificial que vive en el What
 1. **La dueña sube una foto del menú del día** (el pizarrón o la hoja escrita a mano). La IA lee platillos y precios, ella los corrige y publica.
 2. **El cliente pide como siempre**: "dos de chilaquiles verdes y un agua, para llevar". El bot entiende lenguaje natural, resuelve dudas del menú, arma el pedido, pregunta si es en mesa o para llevar y confirma el total.
 3. **El cliente paga con CoDi**. Al confirmar, le llega la solicitud de cobro a la app de su banco, directo a su número de celular. La autoriza y listo. Sin CLABE ni comprobante.
-4. **La cocina ve el pedido pagado**. En el panel, el pedido cambia a "Pagado" con un sonido, en tiempo real. El bot le confirma al cliente y le da su número de pedido.
+4. **La cocina ve el pedido pagado**. En el panel, el pedido cambia a "Pagado" en tiempo real. El bot le confirma al cliente y le da su número de pedido.
 
 El panel web, pensado para el celular, incluye además las conversaciones, las ventas, los platillos más vendidos y el historial por cliente.
 

@@ -51,6 +51,7 @@ export function supabaseMenuRepo(): MenuRepo {
         .select("id")
         .single();
       if (menu.error) fail("No se pudo crear el menú", menu.error);
+      if (p.dishes.length === 0) return { menuId: menu.data.id };
       const dishes = await db.from("dishes").insert(
         p.dishes.map((d, position) => ({
           menu_id: menu.data.id,

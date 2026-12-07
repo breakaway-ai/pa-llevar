@@ -54,6 +54,28 @@ describe("menu service", () => {
     expect(s.renderImage).toHaveBeenCalledTimes(2);
   });
 
+  it("redraws the image of a published menu after the edit returns, not before", async () => {
+    const store = memoryMenuRepo();
+    const renderImage = vi.fn(async () => Buffer.from("png"));
+    const later: (() => Promise<unknown>)[] = [];
+    const s = createMenuService({
+      repo: store.repo,
+      renderImage,
+      now: () => new Date("2026-12-05T19:00:00Z"),
+      defer: (task) => void later.push(task),
+    });
+    const { menuId } = await s.createDraftMenu(R, null, dishes);
+    await s.publishMenu(menuId);
+    const dish = store.dishes.find((d) => d.name === "Torta")!;
+
+    await s.updateDish(dish.id, { available: false });
+    expect(store.dishes.find((d) => d.id === dish.id)!.available).toBe(false);
+    expect(renderImage).toHaveBeenCalledTimes(1);
+
+    await Promise.all(later.map((task) => task()));
+    expect(renderImage).toHaveBeenCalledTimes(2);
+  });
+
   it("does not touch other restaurants when publishing", async () => {
     const s = setup();
     const mine = await s.createDraftMenu(R, "a.jpg", dishes);

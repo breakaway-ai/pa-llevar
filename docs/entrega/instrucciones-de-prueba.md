@@ -18,7 +18,7 @@ Datos de acceso (también están en la página pública):
 ## 1. Abre el panel (la vista de la fonda)
 
 1. Entra a `{{APP_URL}}/login` con el usuario de prueba.
-2. Llegas a **Pedidos**. Toca **"Activar sonido de pago"** para oír cuando entre un pago.
+2. Llegas a **Pedidos**.
 3. Deja esta pestaña abierta. Lo ideal es verla en una computadora mientras pides desde el celular.
 
 ## 2. Haz un pedido por WhatsApp (la vista del cliente)
@@ -42,7 +42,7 @@ El cobro vence a los 6 minutos. Si vence, el bot te lo dice y puedes volver a co
 
 ## 4. Mira qué pasó en el panel
 
-- **Pedidos**: tu pedido apareció como "Esperando pago" y cambió a **"Pagado"** con sonido, sin recargar la página. Toca **"Marcar entregado"**.
+- **Pedidos**: tu pedido apareció como "Esperando pago" y cambió a **"Pagado"** sin recargar la página. Toca **"Marcar entregado"**.
 - **Chats**: la conversación completa entre tú y el bot.
 - **Ventas**: el total cobrado hoy, ticket promedio y platillos más vendidos. Cambia a "Últimos 7 días".
 - **Clientes**: tu número con sus pedidos y lo gastado.

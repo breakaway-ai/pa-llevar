@@ -8,9 +8,12 @@ export type MenuDeps = {
   /** Renders the menu image as PNG. */
   renderImage: (menuId: string) => Promise<Buffer>;
   now?: () => Date;
+  /**
+   * Runs work that must not hold up the owner, like redrawing the image after an edit.
+   * In the app it is Next's `after()`; by default (tests) it simply waits.
+   */
+  defer?: (task: () => Promise<unknown>) => void | Promise<unknown>;
 };
-
-const MAX_DESCRIPTION = 80;
 
 function cleanPatch(patch: DishPatch): DishPatch {
   const out: DishPatch = { ...patch };
@@ -21,7 +24,7 @@ function cleanPatch(patch: DishPatch): DishPatch {
   if (out.priceCents !== undefined && (!Number.isInteger(out.priceCents) || out.priceCents <= 0)) {
     throw new Error("El precio debe ser mayor a cero");
   }
-  if (out.description !== undefined) out.description = out.description.trim().slice(0, MAX_DESCRIPTION);
+  if (out.description !== undefined) out.description = out.description.trim();
   if (out.emoji !== undefined) out.emoji = out.emoji.trim();
   if (out.category !== undefined) out.category = out.category.trim();
   return out;
@@ -43,8 +46,11 @@ export function createMenuService(deps: MenuDeps) {
     return imageUrl;
   }
 
+  // ponytail: two quick edits can redraw in parallel; the later render reads newer dishes, but uploads may land out of order. Queue per menu if that shows up.
   async function afterChange(menu: Menu): Promise<void> {
-    if (menu.status === "published") await refreshImage(menu.id);
+    if (menu.status !== "published") return;
+    const redraw = () => refreshImage(menu.id);
+    await (deps.defer ? deps.defer(redraw) : redraw());
   }
 
   async function createDraftMenu(
