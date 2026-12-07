@@ -7,7 +7,7 @@ export const metadata = { title: "Aviso de privacidad · Pa' llevar" };
 export default function Privacy() {
   return (
     <main className="flex flex-1 flex-col">
-      <PublicFrame>
+      <PublicFrame padBottom={false}>
         <article className="mx-auto flex w-full max-w-2xl flex-col gap-4 text-base leading-relaxed">
           <Link href="/" className="text-link inline-flex min-h-11 w-fit items-center gap-1 text-sm">
             <IconBack className="size-4" />
@@ -58,9 +58,9 @@ export default function Privacy() {
             la solicitud a mano mientras el proyecto esté en demostración.
           </p>
           <p className="text-sm text-cacao-suave">Última actualización: 4 de diciembre de 2026.</p>
-          <SiteFooter showPrivacy={false} />
         </article>
       </PublicFrame>
+      <SiteFooter showPrivacy={false} />
     </main>
   );
 }
