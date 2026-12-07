@@ -8,7 +8,7 @@ Tiempo estimado: 5 minutos. Costo: un centavo por pedido (modo demostración).
 - La app de un banco mexicano con CoDi activado en ese mismo número (BBVA, Banorte, Santander, Citibanamex, HSBC, Nu, etc.). Para activarlo: en la app de tu banco busca "CoDi" y registra tu dispositivo.
 - Un navegador para ver el panel de la fonda.
 
-Datos de acceso (también están en la página pública):
+Datos de acceso. Al pegarlos en el portal, sustituye los cuatro huecos. En este archivo la contraseña se queda como `{{CONTRASEÑA}}`: no se sube al repositorio.
 
 - Demo pública: `{{APP_URL}}`
 - WhatsApp del bot: `{{NUMERO_DEL_BOT}}`

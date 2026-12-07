@@ -1,6 +1,8 @@
 # Pa' llevar: diseño
 
-Fecha: 2026-12-04. Versión extendida con guion de video y riesgos: https://claude.ai/artifact/TvYw7qhxWJf6K41Q3LNMRM
+Nota de construcción del 4 de diciembre de 2026. El comportamiento vigente está en el código y en el README. Este archivo no es la documentación del producto.
+
+Fecha: 2026-12-04.
 
 ## Intención
 
