@@ -140,3 +140,28 @@ export function IconCheck({ className }: IconProps) {
     </Glyph>
   );
 }
+
+export function IconSend({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M4.5 12 20 4.5 15.5 20l-3.5-6.5L4.5 12Z" />
+      <path d="m12 13.5 3.5-3.5" />
+    </Glyph>
+  );
+}
+
+export function IconPause({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M9 6v12M15 6v12" />
+    </Glyph>
+  );
+}
+
+export function IconPlay({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+    </Glyph>
+  );
+}

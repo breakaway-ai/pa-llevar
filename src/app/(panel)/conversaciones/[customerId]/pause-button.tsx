@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { IconPause, IconPlay } from "@/components/icons";
 import { setBotPaused } from "../actions";
 
 export function PauseButton({ customerId, paused }: { customerId: string; paused: boolean }) {
@@ -20,11 +21,14 @@ export function PauseButton({ customerId, paused }: { customerId: string; paused
       <button
         type="button"
         disabled={pending}
-        aria-pressed={paused}
         onClick={toggle}
-        className={`btn btn-sm ${paused ? "btn-primary" : "btn-secondary"}`}
+        aria-label={pending ? "Guardando" : paused ? "Reanudar bot" : "Pausar bot"}
+        title={paused ? "Reanudar bot" : "Pausar bot"}
+        className={`tap inline-flex size-11 shrink-0 items-center justify-center rounded-full border disabled:opacity-60 ${
+          paused ? "border-barro bg-barro text-papel" : "border-line bg-papel text-cacao"
+        }`}
       >
-        {pending ? "Guardando…" : paused ? "Reanudar bot" : "Pausar bot"}
+        {paused ? <IconPlay className="size-5" /> : <IconPause className="size-5" />}
       </button>
       {error ? (
         <p role="alert" className="alert text-xs">
