@@ -41,6 +41,11 @@ export function createMenuPanel({ repo, service, readPhoto }: MenuPanelDeps) {
       return service.createDraftMenu(restaurantId, null, dishes);
     },
 
+    /** A draft with no dishes, for owners who type the menu instead of taking a photo. */
+    startBlank(restaurantId: string): Promise<{ menuId: string }> {
+      return service.createDraftMenu(restaurantId, null, []);
+    },
+
     async saveDish(restaurantId: string, input: DishInput): Promise<void> {
       const { dishId, menuId, ...patch } = input;
       if (dishId) {

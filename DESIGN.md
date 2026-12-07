@@ -126,7 +126,7 @@ Cargada en `layout.tsx` (Google Fonts):
 | < 768px | Una columna `max-w-lg`, nav inferior | Una columna |
 | `md` 768px | `max-w-3xl`; tablero a 2 columnas | Pasos a 2 columnas |
 | `lg` 1024px | Riel lateral (13.5rem) + contenido, `max-w-6xl`; nav inferior desaparece | Hero a 12 columnas (texto 7, ticket 5); pasos a 4 |
-| `xl` 1280px | `max-w-7xl`; tablero a 3 columnas; Menú con vista previa fija a la derecha; Ventas en 2 columnas | Igual, el contenedor se queda en `max-w-6xl` y crecen los márgenes |
+| `xl` 1280px | `max-w-7xl`; tablero a 3 columnas; Menú en una columna de `max-w-3xl`; Ventas en 2 columnas | Igual, el contenedor se queda en `max-w-6xl` y crecen los márgenes |
 
 El contenedor tiene tope: en 1920px crecen los márgenes, no las columnas.
 
@@ -183,7 +183,7 @@ Definidas en `@layer components` de `globals.css`:
 | Variante | Cuándo |
 | --- | --- |
 | `.btn-primary` | Acción principal de la fonda |
-| `.btn-secondary` | Contorno: alternativa, reconectar, ver chat, activar sonido |
+| `.btn-secondary` | Contorno: alternativa, reconectar, ver chat |
 | `.btn-cilantro` | Dinero y servicio: cobrar, entregar, publicar, conectar WhatsApp. Nunca al lado de un primario |
 | `.btn-maiz` | Herramienta de demostración: “Simular pago CoDi” |
 | `.btn-ghost` | Cancelar suave, “Entrar” en la landing, “Agregar platillo” dentro de la lista |
@@ -288,13 +288,13 @@ Definidos en [`order-card.tsx`](src/app/(panel)/order-card.tsx):
 | `expired` | Sin pagar | `bg-chile-soft text-chile` |
 | `cancelled` | Cancelado | `bg-chile-soft text-chile` |
 
-Tarjeta pagada: borde/fondo `cilantro-soft`. Entregado/expirado/cancelado: fondo `crema`, sin bajar opacidad del texto.
+El pedido es una comanda (`.ticket` en `globals.css`): papel con bordes perforados arriba y abajo, líneas punteadas (`.ticket-rule`) y el estado como sello girado con borde y texto del color de la tabla. Pendientes y pagados llevan sombra (`.drop-shadow-ticket`); entregado, sin pagar y cancelado van en papel más apagado (`.ticket-settled`), sin sombra y sin bajar opacidad del texto.
 
 ### Tablero de pedidos
 
-Tres grupos, en este orden: **Por entregar** (pagados) · **Esperando pago** · **Cerrados** (entregado, sin pagar, cancelado). Cada `h2` lleva el conteo en un badge. Dentro de cada grupo se respeta el orden del servidor (más viejo primero). Teléfono: grupos apilados. `md`: dos columnas y Cerrados abajo a todo el ancho. `xl`: tres columnas. Grupo vacío: una línea punteada con texto (“Nada por entregar.”). La agrupación es solo de lectura: el sonido, la reconciliación y el estado `aria-live` no cambian.
+Tres grupos, en este orden: **Esperando pago** · **Por entregar** (pagados) · **Cerrados** (entregado, sin pagar, cancelado). Cada `h2` lleva el conteo en un badge. Dentro de cada grupo se respeta el orden del servidor (más viejo primero). Teléfono: grupos apilados. `md`: dos columnas y Cerrados abajo a todo el ancho. `xl`: tres columnas. Grupo vacío: una línea punteada con texto (“Nada por entregar.”). La agrupación es solo de lectura: la reconciliación y el estado `aria-live` no cambian.
 
-Sobre el tablero, una sola franja `cilantro-soft` con el estado en vivo y el botón “Activar sonido de pago” al lado (debajo en teléfono).
+Sobre el tablero, una sola franja `cilantro-soft` con el estado en vivo.
 
 ### Pedido (tarjeta)
 

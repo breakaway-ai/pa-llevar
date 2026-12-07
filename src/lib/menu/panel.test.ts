@@ -63,6 +63,16 @@ describe("menu panel", () => {
     expect(editable!.dishes.map((d) => d.name)).toEqual(["Torta"]);
   });
 
+  it("starts an empty draft to type the menu by hand", async () => {
+    const s = await setup();
+    const { menuId } = await s.panel.startBlank("rest-1");
+    expect(s.readPhoto).not.toHaveBeenCalled();
+    await s.panel.saveDish("rest-1", { menuId, name: "Sopa", priceCents: 4500 });
+    const editable = await s.panel.editableMenu("rest-1");
+    expect(editable).toMatchObject({ menu: { id: menuId, status: "draft" } });
+    expect(editable!.dishes.map((d) => d.name)).toEqual(["Sopa"]);
+  });
+
   it("publishes its own menu and removes its own dishes", async () => {
     const s = await setup();
     await s.panel.publish("rest-1", s.mine.menuId);

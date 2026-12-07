@@ -8,23 +8,31 @@ import { PhotoUpload } from "./photo-upload";
 
 export const metadata = { title: "Menú · Pa' llevar" };
 
+const STATUS_BADGE = {
+  live: { label: "Publicado hoy", tone: "bg-cilantro-soft text-cilantro" },
+  old: { label: "Publicado otro día", tone: "bg-maiz text-maiz-deep" },
+  draft: { label: "Borrador", tone: "border border-line bg-papel text-cacao" },
+};
+
 export default async function MenuPage() {
   const { restaurant } = await requireRestaurant();
   const editable = await menuPanel().editableMenu(restaurant.id);
   const liveToday = editable?.menu.status === "published" && editable.menu.businessDay === businessDay();
+  const status = editable?.menu.status === "published" ? (liveToday ? "live" : "old") : "draft";
+  const badge = editable ? STATUS_BADGE[status] : null;
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Menú del día"
-        lede="Una foto del pizarrón basta. Revisas nombres y precios, y publicas para que ya puedan pedir."
+        badge={badge ? <span className={`badge ${badge.tone}`}>{badge.label}</span> : undefined}
+        lede="Una foto del pizarrón basta, o escríbelo a mano. Revisas nombres y precios, y publicas para que ya puedan pedir."
       />
-      <PhotoUpload hasMenu={Boolean(editable)} />
+      <PhotoUpload hasMenu={Boolean(editable)} canStartBlank={!editable || (editable.menu.status === "published" && !liveToday)} />
       {editable ? (
         <MenuEditor
           menuId={editable.menu.id}
-          status={editable.menu.status === "published" ? (liveToday ? "live" : "old") : "draft"}
-          imageUrl={editable.menu.imageUrl}
+          status={status}
           dishes={editable.dishes.map((d) => ({
             id: d.id,
             name: d.name,
@@ -38,7 +46,7 @@ export default async function MenuPage() {
       ) : (
         <EmptyState title="Hoy todavía no hay menú" icon={<IconCamera className="size-7" />}>
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Tómale una foto al pizarrón o a la hoja del día.</li>
+            <li>Tómale una foto al pizarrón o a la hoja del día, o escribe los platillos a mano.</li>
             <li>Revisa que los nombres y los precios estén bien.</li>
             <li>Publica. A partir de ahí tus clientes ya pueden pedir.</li>
           </ol>
