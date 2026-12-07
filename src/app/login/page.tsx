@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark, Wordmark } from "@/components/brand";
+import { IconBack } from "@/components/icons";
 import { PublicFrame } from "@/components/ui";
 import { LoginForm } from "./login-form";
 
@@ -12,8 +13,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="flex flex-1 flex-col">
       <PublicFrame narrow>
         <div className="flex flex-col gap-6 py-4">
-          <Link href="/" className="text-link inline-flex min-h-11 w-fit items-center text-sm">
-            ← Inicio
+          <Link href="/" className="text-link inline-flex min-h-11 w-fit items-center gap-1 text-sm">
+            <IconBack className="size-4" />
+            Inicio
           </Link>
           <div className="flex flex-col items-center gap-2 text-center">
             <BrandMark size={64} />

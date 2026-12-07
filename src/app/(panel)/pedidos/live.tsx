@@ -100,23 +100,45 @@ export function LiveOrders({
   const waiting = orders.filter((order) => order.status === "awaiting_payment").length;
   const status = kitchenStatus(toPrepare, waiting);
 
+  // Grouped for reading only; each column keeps the order the server sent (oldest first).
+  const columns = [
+    { key: "entregar", title: "Por entregar", empty: "Nada por entregar.", match: ["paid"] },
+    { key: "pago", title: "Esperando pago", empty: "Nadie está esperando pago.", match: ["awaiting_payment"] },
+    { key: "cerrados", title: "Cerrados", empty: "Todavía no se cierra ningún pedido.", match: ["delivered", "expired", "cancelled"] },
+  ].map((column) => ({ ...column, orders: orders.filter((order) => column.match.includes(order.status)) }));
+
+  function actions(order: BoardOrder) {
+    return (
+      <>
+        {order.status === "paid" ? (
+          <button type="button" disabled={pending} onClick={() => deliver(order.id)} className="btn btn-cilantro">
+            Marcar entregado
+          </button>
+        ) : null}
+        {mockPay && order.status === "awaiting_payment" ? (
+          <button type="button" disabled={pending} onClick={() => simulate(order.id)} className="btn btn-maiz">
+            Simular pago CoDi
+          </button>
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <section className="flex flex-col gap-4" aria-busy={pending}>
-      <p className="rounded-2xl bg-cilantro-soft px-4 py-3 text-sm font-semibold text-cilantro" aria-live="polite">
-        {soundOn ? `Sonido activado. ${status}` : status}
-      </p>
-      {soundOn ? null : (
-        <button type="button" onClick={enableSound} className="btn btn-secondary w-full">
-          <IconBell className="size-5" />
-          Activar sonido de pago
-        </button>
-      )}
-
-      {mockPay ? (
-        <p className="rounded-2xl bg-maiz px-4 py-3 text-sm font-semibold text-maiz-deep">
-          Modo de pago simulado. «Simular pago CoDi» confirma el cobro sin banco.
+      <div className="flex flex-col gap-3 rounded-2xl bg-cilantro-soft p-3 sm:flex-row sm:items-center sm:justify-between sm:pl-4">
+        <p className="text-sm font-semibold text-cilantro" aria-live="polite">
+          {soundOn ? `Sonido activado. ${status}` : status}
         </p>
-      ) : null}
+        {soundOn ? null : (
+          <button type="button" onClick={enableSound} className="btn btn-secondary btn-sm w-full sm:w-auto">
+            <IconBell className="size-5" />
+            Activar sonido de pago
+          </button>
+        )}
+      </div>
+
+      {mockPay ? <p className="notice">Modo de pago simulado. «Simular pago CoDi» confirma el cobro sin banco.</p> : null}
 
       {error ? <Alert>{error}</Alert> : null}
 
@@ -130,29 +152,33 @@ export function LiveOrders({
           con una foto del pizarrón.
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-4">
-          {orders.map((order) => (
-            <li key={order.id}>
-              <OrderCard order={order}>
-                {order.status === "paid" ? (
-                  <button type="button" disabled={pending} onClick={() => deliver(order.id)} className="btn btn-cilantro">
-                    Marcar entregado
-                  </button>
-                ) : null}
-                {mockPay && order.status === "awaiting_payment" ? (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => simulate(order.id)}
-                    className="btn min-h-11 bg-maiz px-4 text-maiz-deep"
-                  >
-                    Simular pago CoDi
-                  </button>
-                ) : null}
-              </OrderCard>
-            </li>
+        <div className="grid gap-x-5 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
+          {columns.map((column) => (
+            <section
+              key={column.key}
+              aria-labelledby={`col-${column.key}`}
+              className={`flex min-w-0 flex-col gap-3 ${column.key === "cerrados" ? "md:col-span-2 xl:col-span-1" : ""}`}
+            >
+              <h2 id={`col-${column.key}`} className="flex items-center gap-2 font-display text-xl font-semibold text-barro-deep">
+                {column.title}
+                <span className="badge bg-papel font-sans text-cacao tabular-nums ring-1 ring-line">{column.orders.length}</span>
+              </h2>
+              {column.orders.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-sm text-cacao-suave">{column.empty}</p>
+              ) : (
+                <ul
+                  className={`grid gap-3 ${column.key === "cerrados" ? "md:grid-cols-2 xl:grid-cols-1" : ""}`}
+                >
+                  {column.orders.map((order) => (
+                    <li key={order.id} className="min-w-0">
+                      <OrderCard order={order}>{actions(order)}</OrderCard>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </section>
   );

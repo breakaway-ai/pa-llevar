@@ -25,26 +25,26 @@ export default async function CustomerPage({ params }: PageProps<"/clientes/[cus
       <header className="flex items-center gap-3">
         <BackLink href="/clientes" label="Volver a clientes" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-2xl font-semibold text-barro-deep">{customer.name}</h1>
+          <h1 className="truncate font-display text-title font-semibold text-barro-deep">{customer.name}</h1>
           {showPhone && customer.phone ? <PhoneLink phone={customer.phone} /> : null}
         </div>
-        <Link href={`/conversaciones/${customer.id}`} className="btn btn-secondary h-11 shrink-0 px-3 text-sm whitespace-nowrap">
+        <Link href={`/conversaciones/${customer.id}`} className="btn btn-secondary btn-sm shrink-0">
           Ver chat
         </Link>
       </header>
 
-      <dl className="grid grid-cols-2 gap-3">
+      <dl className="grid max-w-xl grid-cols-2 gap-3">
         <Stat label="Pedidos pagados" value={String(paid.length)} />
         <Stat label="Total gastado" value={formatMXN(spent)} />
       </dl>
 
-      <h2 className="font-display text-2xl font-semibold text-barro-deep">Historial</h2>
+      <h2 className="font-display text-section font-semibold text-barro-deep">Historial</h2>
       {orders.length === 0 ? (
-        <p className="card p-4 leading-relaxed text-cacao-suave">
+        <p className="card max-w-xl p-4 leading-relaxed text-cacao-suave">
           Todavía no ha pagado un pedido. Cuando lo haga, queda en este historial.
         </p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="grid gap-4 lg:grid-cols-2">
           {orders.map((order) => (
             <li key={order.id}>
               <OrderCard order={order} showCustomer={false}>

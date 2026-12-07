@@ -29,7 +29,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventas">) 
         lede="Solo cuentan pedidos pagados. El día cierra a medianoche, hora de la Ciudad de México."
       />
 
-      <nav aria-label="Periodo" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-papel p-1">
+      <nav aria-label="Periodo" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-papel p-1 sm:max-w-sm">
         {RANGES.map((r) => {
           const active = r.key === range.key;
           return (
@@ -37,8 +37,8 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventas">) 
               key={r.key}
               href={`/ventas?rango=${r.key}`}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-extrabold ${
-                active ? "bg-barro text-papel" : "text-cacao-suave"
+              className={`flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-extrabold transition-colors duration-150 ${
+                active ? "bg-barro text-papel" : "text-cacao-suave hover:bg-crema hover:text-barro-deep"
               }`}
             >
               {r.label}
@@ -47,14 +47,15 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventas">) 
         })}
       </nav>
 
-      <dl className="grid grid-cols-2 gap-3">
-        <Stat className="col-span-2" featured label="Cobrado con CoDi" value={formatMXN(summary.totalCents)} />
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Stat className="col-span-2 lg:col-span-1" featured label="Cobrado con CoDi" value={formatMXN(summary.totalCents)} />
         <Stat label="Pedidos pagados" value={String(summary.orders)} />
         <Stat label="Ticket promedio" value={formatMXN(summary.averageCents)} />
       </dl>
 
+      <div className="grid items-start gap-5 xl:grid-cols-2">
       {summary.byDay.length > 1 ? (
-        <section className="card p-4" aria-labelledby="por-dia">
+        <section className="card p-4 md:p-5" aria-labelledby="por-dia">
           <h2 id="por-dia" className="mb-3 font-display text-xl font-semibold text-barro-deep">
             Por día
           </h2>
@@ -81,7 +82,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventas">) 
           Cuando un cliente pague con CoDi, el platillo se suma aquí.
         </EmptyState>
       ) : (
-        <section className="card p-4" aria-labelledby="mas-vendido">
+        <section className="card p-4 md:p-5" aria-labelledby="mas-vendido">
           <h2 id="mas-vendido" className="mb-3 font-display text-xl font-semibold text-barro-deep">
             Lo más vendido
           </h2>
@@ -93,8 +94,9 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventas">) 
                     <span className="mr-1 text-barro">{index + 1}.</span>
                     {dish.name}
                   </span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums text-cacao-suave">
-                    {dish.qty} · {formatMXN(dish.totalCents)}
+                  <span className="flex shrink-0 gap-3 text-sm tabular-nums">
+                    <span className="text-cacao-suave">{dish.qty === 1 ? "1 vendido" : `${dish.qty} vendidos`}</span>
+                    <span className="font-bold">{formatMXN(dish.totalCents)}</span>
                   </span>
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-maiz" aria-hidden>
@@ -105,6 +107,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/ventas">) 
           </ol>
         </section>
       )}
+      </div>
     </div>
   );
 }

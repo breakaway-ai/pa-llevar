@@ -12,12 +12,12 @@ export function PublicFrame({
 }) {
   return (
     <>
-      <div className="h-2 bg-barro" aria-hidden>
+      <div className="h-2 shrink-0 bg-barro" aria-hidden>
         <div className="h-full w-2/5 bg-maiz" />
       </div>
       <div
-        className={`mx-auto flex w-full flex-1 flex-col px-5 py-6 md:py-10 ${
-          narrow ? "max-w-md justify-center" : "max-w-lg md:max-w-5xl md:px-8"
+        className={`mx-auto flex w-full flex-1 flex-col px-5 py-6 md:px-8 md:py-10 ${
+          narrow ? "max-w-md justify-center" : "max-w-6xl"
         }`}
       >
         {children}
@@ -28,8 +28,11 @@ export function PublicFrame({
 
 export function SiteFooter({ showPrivacy = true }: { showPrivacy?: boolean }) {
   return (
-    <footer className="mt-4 flex flex-col gap-2 border-t border-line pt-5 text-sm leading-relaxed text-cacao-suave">
-      <p>Hecho en México para el Hackatón México 2026.</p>
+    <footer className="mt-4 flex flex-col gap-1 border-t border-line pt-5 text-sm leading-relaxed text-cacao-suave sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <p className="flex items-center gap-2.5">
+        <BrandMark size={28} />
+        Hecho en México para el Hackatón México 2026.
+      </p>
       {showPrivacy ? (
         <p>
           <Link href="/privacidad" className="text-link inline-flex min-h-11 items-center">
@@ -50,8 +53,8 @@ export function SiteFooter({ showPrivacy = true }: { showPrivacy?: boolean }) {
 export function PageHeader({ title, lede }: { title: string; lede?: string }) {
   return (
     <header className="flex flex-col gap-1.5">
-      <h1 className="font-display text-[1.85rem] font-semibold leading-[1.12] tracking-tight text-barro-deep">{title}</h1>
-      {lede ? <p className="text-base leading-relaxed text-cacao-suave">{lede}</p> : null}
+      <h1 className="font-display text-title font-semibold tracking-tight text-barro-deep">{title}</h1>
+      {lede ? <p className="max-w-[60ch] text-base leading-relaxed text-cacao-suave">{lede}</p> : null}
     </header>
   );
 }
@@ -106,9 +109,15 @@ export function Stat({
   className?: string;
 }) {
   return (
-    <div className={`card flex flex-col-reverse gap-1 p-4 ${featured ? "border-transparent bg-barro text-papel" : ""} ${className}`}>
-      <dt className={`text-xs font-bold ${featured ? "text-maiz" : "text-cacao-suave"}`}>{label}</dt>
-      <dd className="font-display text-[1.65rem] font-semibold leading-none tracking-tight tabular-nums">{value}</dd>
+    <div
+      className={`card flex flex-col-reverse justify-end gap-1.5 p-4 md:p-5 ${
+        featured ? "on-barro border-transparent bg-barro-deep text-papel" : ""
+      } ${className}`}
+    >
+      <dt className={`text-sm font-bold ${featured ? "text-maiz" : "text-cacao-suave"}`}>{label}</dt>
+      <dd className={`font-display font-semibold tracking-tight tabular-nums ${featured ? "text-[2.5rem] leading-none" : "text-figure"}`}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -118,7 +127,7 @@ export function BackLink({ href, label }: { href: string; label: string }) {
     <Link
       href={href}
       aria-label={label}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-papel text-cacao shadow-card"
+      className="tap inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-papel text-cacao"
     >
       <IconBack className="size-5" />
     </Link>

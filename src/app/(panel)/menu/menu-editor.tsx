@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { formatMXN } from "@/lib/domain/money";
+import { IconPlus } from "@/components/icons";
 import { Alert } from "@/components/ui";
 import { publish, removeDish, saveDish, toggleAvailable, type ActionResult } from "./actions";
 
@@ -37,10 +38,6 @@ const STATUS_TEXT = {
   },
 };
 
-function dishMeta(dish: Dish): string {
-  if (dish.category && dish.description) return `${dish.category} · ${dish.description}`;
-  return dish.category || dish.description || "Toca para editar";
-}
 
 export function MenuEditor({ menuId, status, imageUrl, dishes }: Props) {
   const [pending, startTransition] = useTransition();
@@ -59,87 +56,121 @@ export function MenuEditor({ menuId, status, imageUrl, dishes }: Props) {
   const info = STATUS_TEXT[status];
 
   return (
-    <section className="flex flex-col gap-4" aria-busy={pending}>
-      <div className={`rounded-2xl px-4 py-3 ${info.tone}`}>
-        <p className="font-bold">{info.label}</p>
-        <p className="text-sm leading-relaxed">{info.note}</p>
-      </div>
+    <section
+      className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-8"
+      aria-busy={pending}
+    >
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className={`rounded-2xl px-4 py-3 ${info.tone}`}>
+          <p className="font-bold">{info.label}</p>
+          <p className="text-sm leading-relaxed">{info.note}</p>
+        </div>
 
-      {error ? <Alert>{error}</Alert> : null}
+        {error ? <Alert>{error}</Alert> : null}
 
-      <ul className="flex flex-col gap-3">
-        {dishes.map((dish) =>
-          editing === dish.id ? (
-            <li key={dish.id}>
+        <ul className="card divide-y divide-line overflow-hidden">
+          {dishes.map((dish) =>
+            editing === dish.id ? (
+              <li key={dish.id} className="p-2">
+                <DishForm
+                  dish={dish}
+                  disabled={pending}
+                  onCancel={() => setEditing(null)}
+                  onSave={(values) => act(() => saveDish({ dishId: dish.id, ...values }), () => setEditing(null))}
+                  onRemove={() => act(() => removeDish(dish.id), () => setEditing(null))}
+                />
+              </li>
+            ) : (
+              <li key={dish.id} className={`flex items-center gap-3 px-3 py-2.5 ${dish.available ? "" : "bg-crema"}`}>
+                <span
+                  aria-hidden
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-maiz font-display text-lg font-semibold text-barro-deep"
+                >
+                  {dish.emoji || dish.name.slice(0, 1)}
+                </span>
+                <button
+                  type="button"
+                  className="tap -my-1 flex min-h-12 min-w-0 flex-1 flex-col items-start justify-center rounded-xl px-2 py-1 text-left"
+                  onClick={() => setEditing(dish.id)}
+                >
+                  <span className="flex w-full min-w-0 flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                    <span className="line-clamp-2 font-bold sm:truncate">{dish.name}</span>
+                    <span className="shrink-0 font-display text-lg font-semibold tabular-nums">{formatMXN(dish.priceCents)}</span>
+                  </span>
+                  <span className="flex w-full min-w-0 items-center gap-2 text-sm text-cacao-suave">
+                    {dish.category ? (
+                      <span className="shrink-0 rounded-full bg-crema px-2 py-px text-xs font-bold text-cacao-suave ring-1 ring-line">
+                        {dish.category}
+                      </span>
+                    ) : null}
+                    <span className="truncate">{dish.description || (dish.category ? "" : "Toca para editar")}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={dish.available}
+                  aria-label={`${dish.name}: ${dish.available ? "disponible" : "agotado"}`}
+                  disabled={pending}
+                  onClick={() => act(() => toggleAvailable(dish.id))}
+                  className="group inline-flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 whitespace-nowrap disabled:cursor-progress sm:flex-row sm:gap-2"
+                >
+                  <span
+                    className={`order-last text-xs font-extrabold sm:order-first sm:w-17 sm:text-right sm:text-sm ${dish.available ? "text-cilantro" : "text-cacao-suave"}`}
+                  >
+                    {dish.available ? "Hay" : "Agotado"}
+                  </span>
+                  <span
+                    aria-hidden
+                    className={`relative h-7 w-12 rounded-full transition-colors duration-200 ${dish.available ? "bg-cilantro" : "bg-cacao-tenue"}`}
+                  >
+                    <span
+                      className={`absolute top-1 left-1 size-5 rounded-full bg-papel shadow-card transition-transform duration-200 ease-salida group-active:scale-90 ${
+                        dish.available ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </span>
+                </button>
+              </li>
+            ),
+          )}
+          <li className="p-2">
+            {editing === "new" ? (
               <DishForm
-                dish={dish}
                 disabled={pending}
                 onCancel={() => setEditing(null)}
-                onSave={(values) => act(() => saveDish({ dishId: dish.id, ...values }), () => setEditing(null))}
-                onRemove={() => act(() => removeDish(dish.id), () => setEditing(null))}
+                onSave={(values) => act(() => saveDish({ menuId, ...values }), () => setEditing(null))}
               />
-            </li>
-          ) : (
-            <li key={dish.id} className={`card flex items-start gap-3 p-3 ${dish.available ? "" : "bg-crema shadow-none"}`}>
-              <span
-                aria-hidden
-                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-maiz font-display text-lg font-semibold text-barro-deep"
-              >
-                {dish.emoji || dish.name.slice(0, 1)}
-              </span>
-              <button type="button" className="min-h-11 min-w-0 flex-1 py-0.5 text-left" onClick={() => setEditing(dish.id)}>
-                <p className="truncate font-bold">{dish.name}</p>
-                <p className="truncate text-sm text-cacao-suave">{dishMeta(dish)}</p>
-                <p className="mt-1 font-display text-lg font-semibold tabular-nums">{formatMXN(dish.priceCents)}</p>
+            ) : (
+              <button type="button" onClick={() => setEditing("new")} className="btn btn-ghost w-full justify-start">
+                <IconPlus className="size-5" />
+                Agregar platillo
               </button>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={dish.available}
-                aria-label={`${dish.name}: ${dish.available ? "disponible" : "agotado"}`}
-                disabled={pending}
-                onClick={() => act(() => toggleAvailable(dish.id))}
-                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-1 whitespace-nowrap"
-              >
-                <span className={`text-sm font-extrabold ${dish.available ? "text-cilantro" : "text-cacao-suave"}`}>
-                  {dish.available ? "Hay" : "Agotado"}
-                </span>
-                <span aria-hidden className={`relative h-7 w-12 rounded-full ${dish.available ? "bg-cilantro" : "bg-line"}`}>
-                  <span className={`absolute top-1 size-5 rounded-full bg-papel shadow ${dish.available ? "left-6" : "left-1"}`} />
-                </span>
-              </button>
-            </li>
-          ),
-        )}
-      </ul>
+            )}
+          </li>
+        </ul>
 
-      {editing === "new" ? (
-        <DishForm
-          disabled={pending}
-          onCancel={() => setEditing(null)}
-          onSave={(values) => act(() => saveDish({ menuId, ...values }), () => setEditing(null))}
-        />
-      ) : (
-        <button type="button" onClick={() => setEditing("new")} className="btn btn-secondary w-full border-dashed">
-          + Agregar platillo
-        </button>
-      )}
+        {dishes.length === 0 ? (
+          <p className="text-sm leading-relaxed text-cacao-suave">Agrega al menos un platillo para poder publicar.</p>
+        ) : null}
 
-      {dishes.length === 0 ? (
-        <p className="text-sm leading-relaxed text-cacao-suave">Agrega al menos un platillo para poder publicar.</p>
-      ) : null}
+        <div className={`z-10 lg:static ${editing ? "" : "sticky bottom-[calc(5rem+env(safe-area-inset-bottom))]"}`}>
+          <button
+            type="button"
+            disabled={pending || dishes.length === 0}
+            aria-busy={pending}
+            onClick={() => act(() => publish(menuId))}
+            className="btn btn-cilantro btn-lg w-full shadow-lift"
+          >
+            {pending ? "Guardando…" : status === "live" ? "Volver a publicar" : "Publicar menú de hoy"}
+          </button>
+        </div>
+      </div>
 
-      <button
-        type="button"
-        disabled={pending || dishes.length === 0}
-        onClick={() => act(() => publish(menuId))}
-        className="btn btn-cilantro h-14 w-full text-lg"
-      >
-        {pending ? "Guardando…" : status === "live" ? "Volver a publicar" : "Publicar menú de hoy"}
-      </button>
-
-      <div className="card p-4">
-        <p className="font-display text-xl font-semibold text-barro-deep">Así lo ven tus clientes en WhatsApp</p>
+      <aside className="card p-4 xl:sticky xl:top-24" aria-labelledby="vista-whatsapp">
+        <h2 id="vista-whatsapp" className="font-display text-xl font-semibold text-barro-deep">
+          Así lo ven tus clientes en WhatsApp
+        </h2>
         <p className="mt-1 mb-3 text-sm leading-relaxed text-cacao-suave">
           Esta imagen se manda sola cuando alguien escribe. Los precios son los que acabas de revisar.
         </p>
@@ -151,9 +182,9 @@ export function MenuEditor({ menuId, status, imageUrl, dishes }: Props) {
           alt="Imagen del menú del día"
           width={1080}
           height={1350}
-          className="h-auto w-full rounded-2xl border border-line"
+          className="mx-auto h-auto w-full max-w-sm rounded-2xl border border-line bg-crema"
         />
-      </div>
+      </aside>
     </section>
   );
 }
@@ -178,7 +209,7 @@ function DishForm(props: {
   const { dish } = props;
   return (
     <form
-      className="card flex flex-col gap-3 border-barro p-4 ring-2 ring-barro"
+      className="flex flex-col gap-3 rounded-2xl bg-papel p-3 ring-2 ring-barro sm:p-4"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -191,18 +222,16 @@ function DishForm(props: {
         });
       }}
     >
-      <div className="flex gap-2">
-        <label className="flex w-20 shrink-0 flex-col gap-1 text-sm font-bold text-cacao">
+      <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[5rem_minmax(0,1fr)_8rem]">
+        <label className="label">
           Emoji
-          <input name="emoji" defaultValue={dish?.emoji} maxLength={4} placeholder="🍽️" className="field px-1 text-center" />
+          <input name="emoji" defaultValue={dish?.emoji} maxLength={4} className="field px-1 text-center" />
         </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-bold text-cacao">
+        <label className="label min-w-0">
           Nombre
           <input name="name" defaultValue={dish?.name} required placeholder="Chilaquiles verdes" className="field" />
         </label>
-      </div>
-      <div className="flex gap-2">
-        <label className="flex w-28 shrink-0 flex-col gap-1 text-sm font-bold text-cacao">
+        <label className="label col-span-2 sm:col-span-1">
           Precio ($)
           <input
             name="pesos"
@@ -216,13 +245,14 @@ function DishForm(props: {
             className="field"
           />
         </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-bold text-cacao">
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+        <label className="label">
           Categoría
           <input name="category" defaultValue={dish?.category} placeholder="Desayunos" className="field" />
         </label>
-      </div>
-      <label className="flex flex-col gap-1 text-sm font-bold text-cacao">
-        Descripción
+        <label className="label">
+          Descripción
         <input
           name="description"
           defaultValue={dish?.description}
@@ -230,16 +260,17 @@ function DishForm(props: {
           placeholder="Con crema y queso"
           className="field"
         />
-      </label>
+        </label>
+      </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={props.disabled} className="btn btn-primary min-w-28 flex-1">
+        <button type="submit" disabled={props.disabled} aria-busy={props.disabled} className="btn btn-primary min-w-28 flex-1 sm:flex-none">
           Guardar
         </button>
         <button type="button" onClick={props.onCancel} className="btn btn-ghost">
           Cancelar
         </button>
         {props.onRemove ? (
-          <button type="button" disabled={props.disabled} onClick={props.onRemove} className="btn btn-danger">
+          <button type="button" disabled={props.disabled} onClick={props.onRemove} className="btn btn-danger sm:ml-auto">
             Quitar
           </button>
         ) : null}

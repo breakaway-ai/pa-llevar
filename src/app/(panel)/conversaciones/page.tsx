@@ -35,23 +35,19 @@ export default async function ConversationsPage() {
           En cuanto alguien escriba al WhatsApp de la fonda, la conversación aparece aquí sola.
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="card max-w-3xl divide-y divide-line overflow-hidden">
           {list.map((c) => (
             <li key={c.customer.id}>
-              <Link href={`/conversaciones/${c.customer.id}`} className="card flex items-center gap-3 p-3">
+              <Link href={`/conversaciones/${c.customer.id}`} className="tap flex min-h-18 items-center gap-3 px-4 py-3">
                 <Avatar name={c.customer.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">
-                    {c.customer.name}
-                    {c.paused ? (
-                      <span className="ml-2 rounded-full bg-maiz px-2 py-0.5 align-middle text-[0.7rem] font-extrabold text-maiz-deep">
-                        En pausa
-                      </span>
-                    ) : null}
+                  <p className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-bold">{c.customer.name}</span>
+                    {c.paused ? <span className="badge shrink-0 bg-maiz px-2 text-xs text-maiz-deep">En pausa</span> : null}
                   </p>
                   <p className="truncate text-sm text-cacao-suave">{preview(c)}</p>
                 </div>
-                <time dateTime={c.lastAt} className="shrink-0 text-xs font-bold text-cacao-suave">
+                <time dateTime={c.lastAt} className="shrink-0 self-start pt-0.5 text-xs font-bold text-cacao-suave tabular-nums">
                   {formatTime(c.lastAt)}
                 </time>
               </Link>

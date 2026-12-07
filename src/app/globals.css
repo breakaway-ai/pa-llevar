@@ -1,6 +1,10 @@
+/* Hallmark · shape: app screen + landing (kept content) · genre: editorial · theme: brand (user named, DESIGN.md) · redesign: full · hero: Stage (/) · nav: bottom bar on phones, side rail from lg · footer: a quiet line, wordmark over the privacy link · signature: the kitchen ticket, the order as the cook reads it · states: hover, active, focus, disabled, busy, empty, error, paused · axes: crema/Fraunces/barro · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E5 S4 R5 V4 · weakest: P, the panel was one phone column at every width; a side rail and per-screen columns from lg, phones unchanged */
+/* Hallmark · dismissed F4 · .btn-secondary is an outline, and cilantro is the money action (cobrar, entregar, publicar) by DESIGN.md, never beside a primary */
+
 @import "tailwindcss";
 
-/* Tokens y clases del sistema visual. Guía: docs/design.md */
+/* Tokens y clases del sistema visual. Guía: DESIGN.md */
 
 @theme {
   --font-sans: var(--font-nunito), "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
@@ -10,6 +14,7 @@
   --color-papel: #fffcf7;
   --color-cacao: #2c1810;
   --color-cacao-suave: #5e463a;
+  --color-cacao-tenue: #7a6558;
   --color-barro: #8c3a1e;
   --color-barro-deep: #6f2c16;
   --color-adobe: #a24e28;
@@ -22,22 +27,62 @@
   --color-chile-soft: #f8e4e0;
   --color-line: #e4d3c1;
 
-  --shadow-card: 0 1px 2px rgb(44 24 16 / 0.05), 0 12px 32px rgb(44 24 16 / 0.06);
+  /* Escala tipográfica: fluida entre 360px y 1280px. */
+  --text-hero: clamp(2.5rem, 1.6rem + 3.6vw, 4.5rem);
+  --text-hero--line-height: 1.02;
+  --text-title: clamp(1.75rem, 1.55rem + 0.8vw, 2.25rem);
+  --text-title--line-height: 1.1;
+  --text-section: clamp(1.5rem, 1.3rem + 0.9vw, 2.25rem);
+  --text-section--line-height: 1.15;
+  --text-figure: clamp(1.6rem, 1.45rem + 0.6vw, 2rem);
+  --text-figure--line-height: 1;
+
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--color-cacao) 6%, transparent);
+  --shadow-lift: 0 18px 40px -18px color-mix(in srgb, var(--color-cacao) 28%, transparent);
+
+  --ease-salida: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-rise: rise 260ms var(--ease-salida) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
 }
 
 @layer base {
   html {
+    overflow-x: clip;
     scroll-padding-top: 5rem;
     scroll-padding-bottom: 7rem;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
+    overflow-x: clip;
     background-color: var(--color-crema);
     color: var(--color-cacao);
     background-image:
-      radial-gradient(ellipse 90% 42% at 110% -10%, rgb(162 78 40 / 0.14), transparent 52%),
-      radial-gradient(ellipse 70% 36% at -20% -5%, rgb(246 226 179 / 0.9), transparent 50%);
+      radial-gradient(ellipse 90% 42% at 110% -10%, color-mix(in srgb, var(--color-adobe) 14%, transparent), transparent 52%),
+      radial-gradient(ellipse 70% 36% at -20% -5%, color-mix(in srgb, var(--color-maiz) 90%, transparent), transparent 50%);
+    background-repeat: no-repeat;
+    background-size: 100% 100vh;
     font-feature-settings: "kern";
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
   }
 
   :focus-visible {
@@ -73,6 +118,7 @@
     transform: none;
   }
 
+  /* Botones. Hover cambia color; al presionar se hunden 1px. Solo color y transform se animan. */
   .btn {
     display: inline-flex;
     min-height: 2.75rem;
@@ -87,16 +133,44 @@
     line-height: 1.2;
     text-align: center;
     text-decoration: none;
+    text-wrap: balance;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      transform 120ms var(--ease-salida);
   }
 
   .btn:hover {
     text-decoration: none;
   }
 
+  .btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  .btn[aria-busy="true"] {
+    cursor: progress;
+  }
+
+  .btn-lg {
+    min-height: 3.25rem;
+    padding-inline: 1.5rem;
+    font-size: 1.075rem;
+  }
+
+  .btn-sm {
+    min-height: 2.75rem;
+    padding-inline: 0.85rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
   .btn-primary {
     background: var(--color-barro);
     color: var(--color-papel);
-    box-shadow: var(--shadow-card);
   }
 
   .btn-primary:hover {
@@ -116,11 +190,19 @@
   .btn-cilantro {
     background: var(--color-cilantro);
     color: var(--color-papel);
-    box-shadow: var(--shadow-card);
   }
 
   .btn-cilantro:hover {
     background: var(--color-cilantro-deep);
+  }
+
+  .btn-maiz {
+    background: var(--color-maiz);
+    color: var(--color-maiz-deep);
+  }
+
+  .btn-maiz:hover {
+    border-color: var(--color-maiz-deep);
   }
 
   .btn-ghost {
@@ -129,7 +211,7 @@
   }
 
   .btn-ghost:hover {
-    background: rgb(140 58 30 / 0.08);
+    background: color-mix(in srgb, var(--color-barro) 8%, transparent);
   }
 
   .btn-danger {
@@ -146,30 +228,59 @@
     border-color: transparent;
     background: var(--color-line);
     color: var(--color-cacao-suave);
-    box-shadow: none;
   }
 
   .btn:disabled:hover {
     background: var(--color-line);
   }
 
+  /* Filas tocables dentro de listas (chats, clientes): fondo al pasar, hundido al presionar. */
+  .tap {
+    transition:
+      background-color 160ms ease,
+      transform 120ms var(--ease-salida);
+  }
+
+  .tap:hover {
+    background: color-mix(in srgb, var(--color-maiz) 40%, transparent);
+  }
+
+  .tap:active {
+    transform: scale(0.99);
+  }
+
   .field {
     height: 3rem;
     width: 100%;
     border-radius: 0.85rem;
-    border: 1.5px solid var(--color-line);
+    border: 1.5px solid var(--color-cacao-tenue);
     background: var(--color-papel);
     padding-inline: 0.8rem;
     font-size: 1rem;
     color: var(--color-cacao);
+    transition: border-color 160ms ease;
   }
 
   .field::placeholder {
-    color: #7a6558;
+    color: var(--color-cacao-tenue);
+  }
+
+  .field:hover {
+    border-color: var(--color-cacao-suave);
   }
 
   .field:focus-visible {
     border-color: var(--color-barro);
+    outline-offset: 1px;
+  }
+
+  .label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-cacao);
   }
 
   .card {
@@ -181,7 +292,7 @@
 
   .alert {
     border-radius: 1rem;
-    border: 1px solid rgb(143 45 45 / 0.28);
+    border: 1px solid color-mix(in srgb, var(--color-chile) 28%, transparent);
     background: var(--color-chile-soft);
     padding: 0.75rem 1rem;
     font-size: 0.95rem;
@@ -189,12 +300,14 @@
     color: var(--color-chile);
   }
 
-  .eyebrow {
-    font-size: 0.75rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-barro);
+  /* Aviso informativo (pago simulado, advertencias de conexión). */
+  .notice {
+    border-radius: 1rem;
+    background: var(--color-maiz);
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-maiz-deep);
   }
 
   .badge {
@@ -223,18 +336,41 @@
     font-weight: 700;
     color: var(--color-barro-deep);
     text-decoration: underline;
-    text-decoration-color: rgb(111 44 22 / 0.45);
+    text-decoration-color: color-mix(in srgb, var(--color-barro-deep) 45%, transparent);
     text-underline-offset: 3px;
+    transition: text-decoration-color 160ms ease;
   }
 
   .text-link:hover {
     text-decoration-color: var(--color-barro-deep);
+  }
+
+  .on-barro .text-link {
+    color: var(--color-maiz);
+    text-decoration-color: color-mix(in srgb, var(--color-maiz) 55%, transparent);
+  }
+
+  .on-barro .text-link:hover {
+    text-decoration-color: var(--color-maiz);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
+  .btn:active:not(:disabled),
+  .tap:active {
+    transform: none;
   }
 }
 
@@ -243,7 +379,8 @@
   .card,
   .field,
   .badge,
-  .empty {
+  .empty,
+  .notice {
     border: 1px solid ButtonText;
   }
 }
