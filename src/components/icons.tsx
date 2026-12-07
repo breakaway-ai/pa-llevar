@@ -165,3 +165,13 @@ export function IconPlay({ className }: IconProps) {
     </Glyph>
   );
 }
+
+export function IconGear({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <circle cx="12" cy="12" r="2.8" />
+      <path d="M12 3.8v2.1M12 18.1v2.1M20.2 12h-2.1M5.9 12H3.8M17.8 6.2l-1.5 1.5M7.7 16.3l-1.5 1.5M17.8 17.8l-1.5-1.5M7.7 7.7 6.2 6.2" />
+      <circle cx="12" cy="12" r="6.1" />
+    </Glyph>
+  );
+}

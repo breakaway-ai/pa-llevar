@@ -19,12 +19,12 @@ describe("extractMenu", () => {
     expect(read).toHaveBeenCalledWith(image);
   });
 
-  it("cuts long descriptions to 80 characters", async () => {
+  it("keeps long descriptions whole", async () => {
     const read: MenuReader = async () => [
       { name: "Mole", description: "x".repeat(200), emoji: "", category: "", price: 120 },
     ];
     const [dish] = await extractMenu(image, read);
-    expect(dish.description).toHaveLength(80);
+    expect(dish.description).toHaveLength(200);
   });
 
   it("fails when no dish could be read", async () => {

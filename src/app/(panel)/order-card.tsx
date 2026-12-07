@@ -16,48 +16,71 @@ export function serviceLabel(order: Pick<BoardOrder, "service" | "tableLabel">):
   return "";
 }
 
-/** One order as the kitchen needs to read it. `children` is the action area. */
+/** Rubber-stamp colors: ink and border share the status color, the paper stays white. */
+const STAMP: Record<BoardOrder["status"], string> = {
+  awaiting_payment: "border-maiz-deep text-maiz-deep",
+  paid: "border-cilantro text-cilantro",
+  delivered: "border-cacao-tenue text-cacao-suave",
+  expired: "border-chile text-chile",
+  cancelled: "border-chile text-chile",
+};
+
+/** One order as a kitchen ticket (comanda). `children` is the action area. */
 export function OrderCard(props: { order: BoardOrder; showCustomer?: boolean; children?: React.ReactNode }) {
   const { order, showCustomer = true } = props;
   const status = STATUS[order.status];
   const service = serviceLabel(order);
   const settled = order.status === "delivered" || order.status === "expired" || order.status === "cancelled";
   return (
-    <article
-      className={`card flex motion-safe:animate-rise flex-col gap-3 p-4 ${
-        order.status === "paid" ? "border-cilantro bg-cilantro-soft/50" : ""
-      } ${settled ? "bg-crema shadow-none" : ""}`}
-    >
-      <header className="flex flex-col gap-1.5">
-        <div className="flex items-start justify-between gap-3">
-          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-display text-2xl leading-none font-semibold tabular-nums">
-            #{order.number}
-            {service ? <span className="font-sans text-sm font-bold text-barro-deep">{service}</span> : null}
-          </p>
-          <span className={`badge ${status.tone}`}>{status.label}</span>
-        </div>
-        <p className="flex min-w-0 gap-3 text-sm text-cacao-suave">
-          {showCustomer ? <span className="truncate font-semibold">{order.customer.name}</span> : null}
-          <time dateTime={order.createdAt} className="shrink-0 tabular-nums">
+    <div className={`motion-safe:animate-rise ${settled ? "" : "drop-shadow-ticket"}`}>
+      <article className={`ticket flex flex-col gap-3 px-5 pt-6 pb-7 ${settled ? "ticket-settled" : ""}`}>
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-cacao-suave">Comanda</p>
+            <p className="font-display text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums">
+              #{order.number}
+            </p>
+          </div>
+          <span
+            className={`mt-1 shrink-0 -rotate-6 rounded-lg border-2 px-2.5 py-1 text-sm leading-none font-extrabold ${STAMP[order.status]}`}
+          >
+            {status.label}
+          </span>
+        </header>
+
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+          {service ? <span className="font-extrabold text-barro-deep">{service}</span> : null}
+          {showCustomer ? <span className="min-w-0 truncate font-semibold text-cacao-suave">{order.customer.name}</span> : null}
+          <time dateTime={order.createdAt} className="ml-auto shrink-0 text-cacao-suave tabular-nums">
             {formatTime(order.createdAt)}
           </time>
         </p>
-      </header>
-      <ul className="flex flex-col gap-1.5">
-        {order.items.map((item, i) => (
-          <li key={i} className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1">
-            <span className="font-bold tabular-nums">{item.qty} ×</span>
-            <span>
-              {item.name}
-              {item.notes ? <span className="mt-0.5 block text-sm text-cacao-suave">{item.notes}</span> : null}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-        <p className="font-display text-2xl font-semibold tabular-nums">{formatMXN(order.totalCents)}</p>
-        {props.children}
-      </footer>
-    </article>
+
+        <hr className="ticket-rule" />
+
+        <ul className="flex flex-col gap-2">
+          {order.items.map((item, i) => (
+            <li key={i} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-baseline gap-x-1">
+              <span className="font-display text-xl leading-none font-semibold text-barro tabular-nums">{item.qty}×</span>
+              <span className="text-lg leading-snug font-semibold">
+                {item.name}
+                {item.notes ? (
+                  <span className="mt-0.5 block text-sm font-normal text-cacao-suave italic">{item.notes}</span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <hr className="ticket-rule" />
+
+        <p className="flex items-baseline justify-between gap-3">
+          <span className="text-sm font-bold text-cacao-suave">Total</span>
+          <span className="font-display text-2xl font-semibold tabular-nums">{formatMXN(order.totalCents)}</span>
+        </p>
+
+        <div className="flex flex-col gap-2 empty:hidden [&>.btn]:w-full">{props.children}</div>
+      </article>
+    </div>
   );
 }

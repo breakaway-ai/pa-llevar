@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { IconCamera } from "@/components/icons";
-import { uploadMenuPhoto } from "./actions";
+import { IconCamera, IconPlus } from "@/components/icons";
+import { startBlankMenu, uploadMenuPhoto } from "./actions";
 
 const MAX_SIDE = 1600;
 
@@ -20,9 +20,10 @@ async function shrink(file: File): Promise<Blob> {
   );
 }
 
-export function PhotoUpload({ hasMenu }: { hasMenu: boolean }) {
+export function PhotoUpload({ hasMenu, canStartBlank }: { hasMenu: boolean; canStartBlank: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
+  const [starting, startBlankTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   function onChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -42,12 +43,20 @@ export function PhotoUpload({ hasMenu }: { hasMenu: boolean }) {
     });
   }
 
+  function startBlank() {
+    setError(null);
+    startBlankTransition(async () => {
+      const result = await startBlankMenu();
+      if (!result.ok) setError(result.error);
+    });
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={onChange} />
       <button
         type="button"
-        disabled={pending}
+        disabled={pending || starting}
         aria-busy={pending}
         onClick={() => input.current?.click()}
         className="btn btn-primary btn-lg w-full sm:w-auto sm:self-start"
@@ -55,6 +64,18 @@ export function PhotoUpload({ hasMenu }: { hasMenu: boolean }) {
         <IconCamera className="size-6" />
         {pending ? "Leyendo el menú…" : hasMenu ? "Subir otra foto del menú" : "Subir foto del menú"}
       </button>
+      {canStartBlank ? (
+        <button
+          type="button"
+          disabled={pending || starting}
+          aria-busy={starting}
+          onClick={startBlank}
+          className="btn btn-secondary btn-lg w-full sm:w-auto sm:self-start"
+        >
+          <IconPlus className="size-6" />
+          Escribir el menú a mano
+        </button>
+      ) : null}
       {pending ? (
         <p className="text-sm font-semibold text-cacao-suave" aria-live="polite">
           Estoy sacando platillos y precios. Tarda unos segundos.

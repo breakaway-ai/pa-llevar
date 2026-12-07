@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconChart, IconChat, IconMenu, IconPeople, IconPhone, IconReceipt } from "@/components/icons";
+import { IconChart, IconChat, IconGear, IconMenu, IconPeople, IconPhone, IconReceipt } from "@/components/icons";
 
 /** `phone: false` keeps a link out of the phone bar; it lives in the header there (WhatsApp is a one-time setup). */
 const LINKS = [
@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/ventas", label: "Ventas", Icon: IconChart, phone: true },
   { href: "/clientes", label: "Clientes", Icon: IconPeople, phone: true },
   { href: "/whatsapp", label: "WhatsApp", Icon: IconPhone, phone: false },
+  { href: "/ajustes", label: "Ajustes", Icon: IconGear, phone: false },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -56,20 +57,35 @@ export function PanelNav() {
   );
 }
 
-/** WhatsApp setup on phones, where the bottom bar keeps five items. Hidden from lg, where the rail has it. */
-export function WhatsAppShortcut() {
+/** Ajustes on phones, where the bottom bar keeps five items; WhatsApp is reached from Ajustes. Hidden from lg, where the rail has both. */
+export function HeaderShortcuts() {
   const pathname = usePathname();
-  const active = isActive(pathname, "/whatsapp");
+  return LINKS.filter((l) => l.href === "/ajustes").map(({ href, label, Icon }) => {
+    const active = isActive(pathname, href);
+    return (
+      <Link
+        key={href}
+        href={href}
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 lg:hidden ${
+          active ? "border-maiz bg-maiz text-barro-deep" : "border-maiz/60 text-papel hover:bg-barro"
+        }`}
+      >
+        <Icon className="size-5" />
+      </Link>
+    );
+  });
+}
+
+/** Shown under the header on Pedidos only, where «Simular pago CoDi» lives. */
+export function MockPayBanner() {
+  if (!usePathname().startsWith("/pedidos")) return null;
   return (
-    <Link
-      href="/whatsapp"
-      aria-label="WhatsApp de la fonda"
-      aria-current={active ? "page" : undefined}
-      className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 lg:hidden ${
-        active ? "border-maiz bg-maiz text-barro-deep" : "border-maiz/60 text-papel hover:bg-barro"
-      }`}
-    >
-      <IconPhone className="size-5" />
-    </Link>
+    <p className="border-b border-line bg-maiz text-sm font-semibold text-maiz-deep">
+      <span className="mx-auto block w-full max-w-lg px-4 py-2.5 md:max-w-3xl lg:max-w-6xl lg:px-8 xl:max-w-7xl">
+        <strong className="font-extrabold">Modo de pago simulado.</strong> «Simular pago CoDi» confirma el cobro sin banco.
+      </span>
+    </p>
   );
 }

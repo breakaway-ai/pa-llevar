@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { formatMXN } from "@/lib/domain/money";
 import { IconPlus } from "@/components/icons";
 import { Alert } from "@/components/ui";
@@ -20,29 +20,28 @@ type Props = {
   menuId: string;
   /** live: published today. old: published on a previous day. draft: not published yet. */
   status: "live" | "old" | "draft";
-  imageUrl: string | null;
   dishes: Dish[];
 };
 
-const STATUS_TEXT = {
-  live: { label: "Publicado hoy", note: "Los clientes ya pueden pedir de este menú.", tone: "bg-cilantro-soft text-cilantro" },
-  old: {
-    label: "Publicado otro día",
-    note: "Los clientes no pueden pedir hasta que publiques el menú de hoy.",
-    tone: "bg-maiz text-maiz-deep",
-  },
-  draft: {
-    label: "Borrador",
-    note: "Revisa nombres y precios, y publícalo para empezar a recibir pedidos.",
-    tone: "border border-line bg-papel text-cacao",
-  },
-};
-
-
-export function MenuEditor({ menuId, status, imageUrl, dishes }: Props) {
+export function MenuEditor({ menuId, status, dishes }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | null>(dishes.length === 0 ? "new" : null);
+
+  // The switch flips at once; if the server says no, React drops the optimistic value.
+  const [shown, flipShown] = useOptimistic(dishes, (current, dishId: string) =>
+    current.map((d) => (d.id === dishId ? { ...d, available: !d.available } : d)),
+  );
+  const [, startToggle] = useTransition();
+
+  function toggle(dishId: string) {
+    setError(null);
+    startToggle(async () => {
+      flipShown(dishId);
+      const result = await toggleAvailable(dishId);
+      if (!result.ok) setError(result.error);
+    });
+  }
 
   function act(work: () => Promise<ActionResult>, after?: () => void) {
     setError(null);
@@ -53,88 +52,101 @@ export function MenuEditor({ menuId, status, imageUrl, dishes }: Props) {
     });
   }
 
-  const info = STATUS_TEXT[status];
-
   return (
-    <section
-      className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-8"
-      aria-busy={pending}
-    >
+    <section className="max-w-3xl" aria-busy={pending}>
       <div className="flex min-w-0 flex-col gap-4">
-        <div className={`rounded-2xl px-4 py-3 ${info.tone}`}>
-          <p className="font-bold">{info.label}</p>
-          <p className="text-sm leading-relaxed">{info.note}</p>
-        </div>
-
         {error ? <Alert>{error}</Alert> : null}
 
-        <ul className="card divide-y divide-line overflow-hidden">
-          {dishes.map((dish) =>
-            editing === dish.id ? (
-              <li key={dish.id} className="p-2">
-                <DishForm
-                  dish={dish}
-                  disabled={pending}
-                  onCancel={() => setEditing(null)}
-                  onSave={(values) => act(() => saveDish({ dishId: dish.id, ...values }), () => setEditing(null))}
-                  onRemove={() => act(() => removeDish(dish.id), () => setEditing(null))}
-                />
-              </li>
-            ) : (
-              <li key={dish.id} className={`flex items-center gap-3 px-3 py-2.5 ${dish.available ? "" : "bg-crema"}`}>
-                <span
-                  aria-hidden
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-maiz font-display text-lg font-semibold text-barro-deep"
-                >
-                  {dish.emoji || dish.name.slice(0, 1)}
-                </span>
-                <button
-                  type="button"
-                  className="tap -my-1 flex min-h-12 min-w-0 flex-1 flex-col items-start justify-center rounded-xl px-2 py-1 text-left"
-                  onClick={() => setEditing(dish.id)}
-                >
-                  <span className="flex w-full min-w-0 flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                    <span className="line-clamp-2 font-bold sm:truncate">{dish.name}</span>
-                    <span className="shrink-0 font-display text-lg font-semibold tabular-nums">{formatMXN(dish.priceCents)}</span>
-                  </span>
-                  <span className="flex w-full min-w-0 items-center gap-2 text-sm text-cacao-suave">
-                    {dish.category ? (
-                      <span className="shrink-0 rounded-full bg-crema px-2 py-px text-xs font-bold text-cacao-suave ring-1 ring-line">
-                        {dish.category}
-                      </span>
-                    ) : null}
-                    <span className="truncate">{dish.description || (dish.category ? "" : "Toca para editar")}</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={dish.available}
-                  aria-label={`${dish.name}: ${dish.available ? "disponible" : "agotado"}`}
-                  disabled={pending}
-                  onClick={() => act(() => toggleAvailable(dish.id))}
-                  className="group inline-flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 whitespace-nowrap disabled:cursor-progress sm:flex-row sm:gap-2"
-                >
-                  <span
-                    className={`order-last text-xs font-extrabold sm:order-first sm:w-17 sm:text-right sm:text-sm ${dish.available ? "text-cilantro" : "text-cacao-suave"}`}
-                  >
-                    {dish.available ? "Hay" : "Agotado"}
-                  </span>
-                  <span
-                    aria-hidden
-                    className={`relative h-7 w-12 rounded-full transition-colors duration-200 ${dish.available ? "bg-cilantro" : "bg-cacao-tenue"}`}
-                  >
-                    <span
-                      className={`absolute top-1 left-1 size-5 rounded-full bg-papel shadow-card transition-transform duration-200 ease-salida group-active:scale-90 ${
-                        dish.available ? "translate-x-5" : "translate-x-0"
-                      }`}
-                    />
-                  </span>
-                </button>
-              </li>
-            ),
-          )}
-          <li className="p-2">
+        <div className="card overflow-hidden">
+          {groupByCategory(shown).map((group) => (
+            <section key={group.category || "sin-categoria"} aria-label={group.category || "Platillos"}>
+              {group.category ? (
+                <h3 className="flex items-center gap-3 px-4 pt-4 pb-1 font-display text-lg font-semibold text-barro italic">
+                  {group.category}
+                  <span aria-hidden className="h-px flex-1 bg-line" />
+                </h3>
+              ) : null}
+              <ul>
+                {group.dishes.map((dish) =>
+                  editing === dish.id ? (
+                    <li key={dish.id} className="p-2">
+                      <DishForm
+                        dish={dish}
+                        disabled={pending}
+                        onCancel={() => setEditing(null)}
+                        onSave={(values) => act(() => saveDish({ dishId: dish.id, ...values }), () => setEditing(null))}
+                        onRemove={() => act(() => removeDish(dish.id), () => setEditing(null))}
+                      />
+                    </li>
+                  ) : (
+                    <li key={dish.id} className="flex items-center gap-2 px-2 py-1.5 sm:gap-3 sm:px-3">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(dish.id)}
+                        className="tap group/dish flex min-h-16 min-w-0 flex-1 items-start gap-3 rounded-2xl p-2 text-left"
+                      >
+                        <span
+                          aria-hidden
+                          className={`flex size-11 shrink-0 items-center sm:size-12 justify-center rounded-2xl font-display text-xl font-semibold transition-[rotate] duration-200 ease-salida group-hover/dish:-rotate-6 ${
+                            dish.available ? "bg-maiz text-barro-deep" : "bg-line text-cacao-suave grayscale"
+                          }`}
+                        >
+                          {dish.emoji || dish.name.slice(0, 1)}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="flex min-w-0 flex-col gap-1">
+                            <span
+                              className={`min-w-0 text-[1.05rem] leading-snug font-bold ${
+                                dish.available ? "" : "text-cacao-suave line-through decoration-2 decoration-chile/60"
+                              }`}
+                            >
+                              {dish.name}
+                            </span>
+                            <span
+                              className={`font-display text-xl leading-none font-semibold tabular-nums ${
+                                dish.available ? "text-barro-deep" : "text-cacao-suave"
+                              }`}
+                            >
+                              {formatMXN(dish.priceCents)}
+                            </span>
+                          </span>
+                          {dish.description ? (
+                            <span className="line-clamp-2 text-sm leading-relaxed text-cacao-suave">{dish.description}</span>
+                          ) : (
+                            <span className="text-sm text-cacao-tenue italic">Sin descripción. Toca para agregar una.</span>
+                          )}
+                          {dish.available ? null : <span className="text-xs font-extrabold text-chile">Agotado hoy</span>}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={dish.available}
+                        aria-label={`${dish.name}: ${dish.available ? "disponible" : "agotado"}`}
+                        onClick={() => toggle(dish.id)}
+                        className="group inline-flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 whitespace-nowrap disabled:cursor-progress"
+                      >
+                        <span
+                          aria-hidden
+                          className={`relative h-7 w-12 rounded-full transition-colors duration-200 ${dish.available ? "bg-cilantro" : "bg-cacao-tenue"}`}
+                        >
+                          <span
+                            className={`absolute top-1 left-1 size-5 rounded-full bg-papel shadow-card transition-transform duration-200 ease-salida group-active:scale-90 ${
+                              dish.available ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </span>
+                        <span className={`text-xs font-extrabold ${dish.available ? "text-cilantro" : "text-cacao-suave"}`}>
+                          {dish.available ? "Hay" : "Agotado"}
+                        </span>
+                      </button>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </section>
+          ))}
+          <div className={`p-2 ${dishes.length > 0 ? "border-t border-dashed border-line" : ""}`}>
             {editing === "new" ? (
               <DishForm
                 disabled={pending}
@@ -147,8 +159,8 @@ export function MenuEditor({ menuId, status, imageUrl, dishes }: Props) {
                 Agregar platillo
               </button>
             )}
-          </li>
-        </ul>
+          </div>
+        </div>
 
         {dishes.length === 0 ? (
           <p className="text-sm leading-relaxed text-cacao-suave">Agrega al menos un platillo para poder publicar.</p>
@@ -167,34 +179,15 @@ export function MenuEditor({ menuId, status, imageUrl, dishes }: Props) {
         </div>
       </div>
 
-      <aside className="card p-4 xl:sticky xl:top-24" aria-labelledby="vista-whatsapp">
-        <h2 id="vista-whatsapp" className="font-display text-xl font-semibold text-barro-deep">
-          Así lo ven tus clientes en WhatsApp
-        </h2>
-        <p className="mt-1 mb-3 text-sm leading-relaxed text-cacao-suave">
-          Esta imagen se manda sola cuando alguien escribe. Los precios son los que acabas de revisar.
-        </p>
-        {/* A draft has no stored image yet, so the preview is rendered on demand. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          key={imageUrl ?? JSON.stringify(dishes)}
-          src={status === "draft" || !imageUrl ? `/api/menu-image/${menuId}?v=${hash(dishes)}` : imageUrl}
-          alt="Imagen del menú del día"
-          width={1080}
-          height={1350}
-          className="mx-auto h-auto w-full max-w-sm rounded-2xl border border-line bg-crema"
-        />
-      </aside>
     </section>
   );
 }
 
-/** Changes whenever a dish changes, so the browser asks for a fresh preview. */
-function hash(dishes: Dish[]): number {
-  const text = JSON.stringify(dishes);
-  let h = 0;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
-  return Math.abs(h);
+/** Dishes under their category, in the order categories first appear. */
+function groupByCategory(dishes: Dish[]): { category: string; dishes: Dish[] }[] {
+  const groups = new Map<string, Dish[]>();
+  for (const dish of dishes) groups.set(dish.category, [...(groups.get(dish.category) ?? []), dish]);
+  return [...groups].map(([category, list]) => ({ category, dishes: list }));
 }
 
 type FormValues = { name: string; description: string; category: string; emoji: string; pesos: number };
@@ -253,13 +246,13 @@ function DishForm(props: {
         </label>
         <label className="label">
           Descripción
-        <input
-          name="description"
-          defaultValue={dish?.description}
-          maxLength={80}
-          placeholder="Con crema y queso"
-          className="field"
-        />
+          <textarea
+            name="description"
+            defaultValue={dish?.description}
+            rows={3}
+            placeholder="Con crema y queso"
+            className="field h-auto resize-y py-2.5"
+          />
         </label>
       </div>
       <div className="flex flex-wrap gap-2">

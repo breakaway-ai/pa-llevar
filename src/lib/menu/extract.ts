@@ -16,14 +16,12 @@ export type ReadDish = { name: string; description: string; emoji: string; categ
 /** Reads the dishes on a menu photo. The real one asks Claude; tests script the answer. */
 export type MenuReader = (image: MenuPhoto) => Promise<ReadDish[]>;
 
-const MAX_DESCRIPTION = 80;
-
 /** Turns a photo of today's menu into dishes ready to review. Dishes without a price are dropped. */
 export async function extractMenu(image: MenuPhoto, read: MenuReader): Promise<ExtractedDish[]> {
   const dishes = (await read(image))
     .map((d) => ({
       name: d.name.trim(),
-      description: d.description.trim().slice(0, MAX_DESCRIPTION),
+      description: d.description.trim(),
       emoji: d.emoji.trim(),
       category: d.category.trim(),
       priceCents: Number.isFinite(d.price) ? pesosToCents(d.price) : 0,
