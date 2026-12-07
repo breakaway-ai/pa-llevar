@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/readme/papel.gif" alt="Guirnalda de papel picado." width="100%">
+</p>
+
 # Pa' llevar
 
 Un bot de WhatsApp con inteligencia artificial que toma los pedidos de una fonda y los cobra con CoDi, más un panel web para la cocina. Hecho para el Hackatón México 2026.
@@ -8,6 +12,10 @@ Un bot de WhatsApp con inteligencia artificial que toma los pedidos de una fonda
 - El pedido aparece como pagado en el panel en tiempo real.
 
 La entrada al panel es correo y contraseña. Cada fonda puede conectar su propio WhatsApp. La contraseña de la demo no se guarda en este repositorio.
+
+<p align="center">
+  <img src="docs/readme/serape.png" alt="" width="100%">
+</p>
 
 ## Arquitectura
 
