@@ -5,6 +5,9 @@ export type Restaurant = {
   name: string;
   waPhoneNumberId: string | null;
   bankAccountId: string | null;
+  /** Send a thank-you when an order is delivered. */
+  thankOnDelivery?: boolean;
+  googleReviewUrl?: string | null;
 };
 
 export type Customer = { id: string; waId: string; phone10: string | null };

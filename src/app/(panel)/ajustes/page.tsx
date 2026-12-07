@@ -2,27 +2,43 @@ import Link from "next/link";
 import { IconBack, IconPhone } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 import { requireRestaurant } from "@/lib/auth";
+import { adminDb } from "@/lib/db/admin";
 import { serverDb } from "@/lib/db/server";
 import { whatsappStatus } from "@/lib/whatsapp/status";
 import { SignOutButton } from "../sign-out-button";
 import { RenameForm } from "./rename-form";
+import { ThanksForm } from "./thanks-form";
 
 export const metadata = { title: "Ajustes · Pa' llevar" };
 
 export default async function SettingsPage() {
   const { restaurant } = await requireRestaurant();
-  const [status, { data }] = await Promise.all([whatsappStatus(restaurant.id), (await serverDb()).auth.getUser()]);
+  const [status, { data }, prefs] = await Promise.all([
+    whatsappStatus(restaurant.id),
+    (await serverDb()).auth.getUser(),
+    adminDb().from("restaurants").select("thank_on_delivery, google_review_url").eq("id", restaurant.id).single(),
+  ]);
   const connected = Boolean(status.phoneNumberId && status.wabaId);
 
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <PageHeader title="Ajustes" lede="El nombre de tu fonda, el WhatsApp y tu cuenta." />
+      <PageHeader title="Ajustes" lede="El nombre de tu fonda, el agradecimiento a tus clientes, el WhatsApp y tu cuenta." />
 
       <section aria-labelledby="fonda" className="card flex flex-col gap-3 p-4 sm:p-5">
         <h2 id="fonda" className="font-display text-xl font-semibold text-barro-deep">
           Tu fonda
         </h2>
         <RenameForm name={restaurant.name} />
+      </section>
+
+      <section aria-labelledby="gracias" className="card flex flex-col gap-3 p-4 sm:p-5">
+        <h2 id="gracias" className="font-display text-xl font-semibold text-barro-deep">
+          Después de entregar
+        </h2>
+        <ThanksForm
+          thank={prefs.data?.thank_on_delivery ?? false}
+          reviewUrl={prefs.data?.google_review_url ?? null}
+        />
       </section>
 
       <Link

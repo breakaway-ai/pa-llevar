@@ -50,6 +50,8 @@ export function supabaseOrdersRepo(): OrdersRepo {
             name: data.name,
             waPhoneNumberId: data.wa_phone_number_id,
             bankAccountId: data.pey_bank_account_id,
+            thankOnDelivery: data.thank_on_delivery,
+            googleReviewUrl: data.google_review_url,
           }
         : null;
     },
