@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireRestaurant } from "@/lib/auth";
 import { adminDb } from "@/lib/db/admin";
 import { peyMode } from "@/lib/env";
@@ -12,7 +13,8 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 export async function markDelivered(orderId: string): Promise<ActionResult> {
   const { restaurant } = await requireRestaurant();
   try {
-    await ordersPanel().markDelivered(restaurant.id, orderId);
+    // The thank-you goes out after the response, so the board moves at once.
+    if (await ordersPanel().markDelivered(restaurant.id, orderId)) after(() => orders().thankForDelivery(orderId));
   } catch (err) {
     console.error("[panel/pedidos]", err);
     return { ok: false, error: err instanceof Error ? err.message : "Algo salió mal" };

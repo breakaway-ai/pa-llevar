@@ -18,3 +18,27 @@ export async function renameRestaurant(formData: FormData): Promise<RenameResult
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/** Saves the thank-you after delivery and the Google review link (optional, https only). */
+export async function saveThanks(formData: FormData): Promise<RenameResult> {
+  const { restaurant } = await requireRestaurant();
+  const thank = formData.get("thank") === "on";
+  const raw = String(formData.get("reviewUrl") ?? "").trim();
+  let url: string | null = null;
+  if (raw) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== "https:") throw new Error();
+      url = parsed.toString();
+    } catch {
+      return { ok: false, error: "El enlace debe empezar con https://, como el que te da Google para pedir reseñas." };
+    }
+  }
+  const { error } = await adminDb()
+    .from("restaurants")
+    .update({ thank_on_delivery: thank, google_review_url: url })
+    .eq("id", restaurant.id);
+  if (error) return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
+  revalidatePath("/ajustes");
+  return { ok: true };
+}

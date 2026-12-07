@@ -312,6 +312,29 @@ export function createOrdersService(deps: OrdersDeps) {
   }
 
   /**
+   * Thanks the customer once their order is delivered, with the Google review
+   * link when the fonda set one. Off unless the fonda turned it on. Never throws:
+   * the order is already delivered.
+   */
+  async function thankForDelivery(orderId: string): Promise<void> {
+    const order = await repo.getOrder(orderId);
+    if (!order || order.status !== "delivered") return;
+    try {
+      const { restaurant, customer } = await parties(order);
+      if (!restaurant.thankOnDelivery) return;
+      const review = restaurant.googleReviewUrl
+        ? `\n\nSi te gustó, nos ayudas mucho con una reseña en Google: ${restaurant.googleReviewUrl}`
+        : "";
+      await notify(restaurant, customer, {
+        kind: "text",
+        body: `🙏 ¡Gracias por tu pedido #${order.number}! Que lo disfrutes, te esperamos pronto en ${restaurant.name}.${review}`,
+      });
+    } catch (err) {
+      console.error(`[orders] no se pudo agradecer el pedido ${order.id}`, err);
+    }
+  }
+
+  /**
    * Closes charges whose 6 minutes ran out. Asks pey first, in case the payment
    * went through and its webhook never arrived. Resolves to how many expired.
    */
@@ -354,7 +377,7 @@ export function createOrdersService(deps: OrdersDeps) {
     return expired;
   }
 
-  return { setDraft, confirmAndCharge, requestQr, markPaid, reconcileExpired };
+  return { setDraft, confirmAndCharge, requestQr, markPaid, reconcileExpired, thankForDelivery };
 }
 
 export type OrdersService = ReturnType<typeof createOrdersService>;
