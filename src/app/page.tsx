@@ -16,7 +16,6 @@ import {
   IconReceipt,
 } from "@/components/icons";
 import { PublicFrame, SiteFooter } from "@/components/ui";
-import { ContactForm } from "./_contacto/form";
 import { LandingMotion, LiftCard, LogoHover } from "./_landing/animations";
 import { MOTION_BOOT } from "./_landing/boot";
 
@@ -188,17 +187,18 @@ export default function Landing() {
               <Link href="/login" className="btn btn-ghost px-3 sm:px-5">
                 Entrar
               </Link>
-              <a href="#contacto" className="btn btn-primary px-4 sm:px-5">
-                Contáctanos
-              </a>
+              <Link href="/login?alta=1" className="btn btn-primary px-4 sm:px-5">
+                Probar
+              </Link>
             </div>
           </div>
         </header>
+        <div aria-hidden className="serape w-full rounded-none" />
         <div data-papel>
           <PapelPicado />
         </div>
         <PublicFrame padBottom={false}>
-          <div className="flex flex-col gap-14 md:gap-20">
+          <div className="flex flex-col gap-14 pb-14 md:gap-20 md:pb-20">
             <section
               aria-labelledby="titulo"
               className="grid items-center gap-12 lg:min-h-[calc(100svh-12rem)] lg:grid-cols-12 lg:gap-8"
@@ -225,18 +225,17 @@ export default function Landing() {
                       Pedir por WhatsApp
                     </a>
                   ) : null}
-                  <a href="#contacto" className={`btn btn-lg ${waLink ? "btn-secondary" : "btn-primary"}`}>
-                    Pedir cuenta para mi fonda
-                  </a>
+                  <Link href="/login?alta=1" className={`btn btn-lg ${waLink ? "btn-secondary" : "btn-primary"}`}>
+                    Crear mi fonda
+                  </Link>
                 </div>
               </div>
               <div data-hero-card className="lg:col-span-5">
-                <KitchenCard />
+                <HeroStill />
               </div>
             </section>
 
             <section aria-labelledby="tecnologia" className="flex flex-col items-center gap-6 text-center">
-              <div aria-hidden className="serape w-full max-w-xs" />
               <h2 id="tecnologia" className="font-bold text-cacao-suave">
                 Con tecnología de
               </h2>
@@ -255,7 +254,7 @@ export default function Landing() {
             </section>
 
             <section aria-labelledby="como" className="flex flex-col gap-10">
-              <SectionHead id="como" kicker="Cómo funciona" title="Del pizarrón al pedido pagado, sin soltar el comal">
+              <SectionHead id="como" kicker="En el pizarrón" title="Del pizarrón al pedido pagado, sin soltar el comal">
                 El bot atiende a cualquier hora. Tú decides cuándo publicar el menú y cuándo pausarlo.
               </SectionHead>
               <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
@@ -298,7 +297,7 @@ export default function Landing() {
             <section aria-labelledby="ritmo" className="flex flex-col gap-10">
               <SectionHead
                 id="ritmo"
-                kicker="Hecho para el ritmo de la fonda"
+                kicker="A la hora de la comida"
                 title="La hora de la comida, sin el relajo de siempre"
               >
                 Lo que hoy te quita tiempo en la cocina y en la caja, y cómo queda con Pa&apos; llevar.
@@ -333,7 +332,7 @@ export default function Landing() {
             </section>
 
             <section aria-labelledby="panel" className="flex flex-col gap-10">
-              <SectionHead id="panel" kicker="El panel" title="Tu cocina digital, en el celular o en la caja">
+              <SectionHead id="panel" kicker="En la cocina" title="Tu cocina digital, en el celular o en la caja">
                 Lo abres en el teléfono entre pedido y pedido, o en la computadora de la caja con todo a la vista.
               </SectionHead>
               <div className="grid gap-5 lg:grid-cols-3">
@@ -362,7 +361,7 @@ export default function Landing() {
             </section>
 
             <section aria-labelledby="codi" className="flex flex-col gap-10">
-              <SectionHead id="codi" kicker="Por qué CoDi" title="Cobra sin comisión y sin pedir capturas">
+              <SectionHead id="codi" kicker="Sin comisión" title="Cobra sin comisión y sin pedir capturas">
                 CoDi es el cobro digital del Banco de México. Tu cliente lo autoriza en la app de su banco y el dinero
                 llega a tu cuenta.
               </SectionHead>
@@ -411,7 +410,7 @@ export default function Landing() {
             <section aria-labelledby="faq" className="flex flex-col gap-8">
               <SectionHead
                 id="faq"
-                kicker="Preguntas frecuentes"
+                kicker="En el mostrador"
                 title="Lo que preguntan las fonditas antes de empezar"
               >
                 Si te queda otra duda, escríbele al bot por WhatsApp y pruébalo tú.
@@ -437,23 +436,23 @@ export default function Landing() {
             </section>
 
             <section
-              id="contacto"
+              id="probar"
               aria-labelledby="empezar"
-              className="grid scroll-mt-24 gap-8 rounded-[2rem] bg-maiz p-6 md:p-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-12"
+              className="flex scroll-mt-24 flex-col gap-6 rounded-[2rem] bg-maiz p-6 md:p-10"
             >
-              <div data-reveal className="flex flex-col gap-5">
-                <p className="font-bold text-rosa">Pide tu cuenta</p>
+              <div data-reveal className="flex max-w-2xl flex-col gap-5">
+                <p className="font-bold text-rosa">Pruébalo</p>
                 <h2 id="empezar" className="font-display text-section font-semibold tracking-tight text-barro-deep">
-                  Pon tu fonda en línea
+                  Crea tu fonda y arma el menú de hoy
                 </h2>
                 <p className="text-lg leading-relaxed text-cacao-suave">
-                  Déjanos tus datos y te creamos la cuenta. Nosotros te acompañamos a conectar tu WhatsApp.
+                  No tienes que pedirnos la cuenta. Entras con tu correo, le pones nombre a la fonda y publicas el menú.
                 </p>
                 <ol className="flex flex-col gap-3">
                   {[
-                    "Nos dejas tus datos aquí.",
-                    "Te escribimos y creamos tu cuenta.",
-                    "Subes el menú, conectas WhatsApp y a vender.",
+                    "Creas tu cuenta con tu correo.",
+                    "Le pones nombre a tu fonda.",
+                    "Subes la foto del menú y pruebas un pedido.",
                   ].map((text, i) => (
                     <li key={text} className="flex items-center gap-3 font-semibold text-cacao">
                       <span
@@ -466,58 +465,92 @@ export default function Landing() {
                     </li>
                   ))}
                 </ol>
-                {waLink ? (
-                  <p className="text-cacao-suave">
-                    ¿Quieres verlo antes?{" "}
-                    <a href={waLink} className="text-link">
-                      Prueba el bot como cliente
+                <div className="mt-1 flex flex-col items-start gap-3">
+                  <Link href="/login?alta=1" className="btn btn-primary btn-lg">
+                    Crear mi fonda
+                  </Link>
+                  {waLink ? (
+                    <a href={waLink} className="text-link inline-flex min-h-11 items-center">
+                      O pide por WhatsApp, como cliente
                     </a>
-                    .
-                  </p>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
-              <ContactForm />
             </section>
           </div>
         </PublicFrame>
-        <PapelPicado id="papel-picado-pie" className="mt-14 md:mt-20" />
         <SiteFooter />
       </LandingMotion>
     </main>
   );
 }
 
-/** Ilustra el panel. No es un pedido real. */
+const MENU_HOY = [
+  { name: "Chilaquiles verdes", price: "$85" },
+  { name: "Enchiladas suizas", price: "$90" },
+  { name: "Agua de jamaica", price: "$25" },
+];
+
+/** Pizarrón y comanda del hero. Ilustran; no son un menú ni un pedido reales. */
+function HeroStill() {
+  return (
+    <div className="relative mx-auto w-full max-w-md pt-2">
+      <div aria-hidden className="relative z-0 mx-8 -rotate-2 rounded-md bg-barro p-1.5 shadow-card sm:mx-12">
+        <div className="rounded-sm bg-cacao px-4 pt-3 pb-14 text-maiz">
+          <p className="font-display text-lg font-semibold">Menú de hoy</p>
+          <ul className="mt-2 flex flex-col gap-1 font-display">
+            {MENU_HOY.map((dish) => (
+              <li key={dish.name} className="flex items-baseline justify-between gap-3">
+                <span>{dish.name}</span>
+                <span className="tabular-nums">{dish.price}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className="relative z-10 -mt-6">
+        <KitchenCard />
+      </div>
+    </div>
+  );
+}
+
+/** Comanda de papel, el mismo ticket que ve la cocina. */
 function KitchenCard() {
   return (
-    <div aria-hidden className="relative mx-auto w-full max-w-md py-4">
-      <div className="absolute inset-0 rotate-3 rounded-[2rem] bg-maiz" />
-      <div className="card relative -rotate-1 overflow-hidden shadow-lift">
-        <div className="flex items-center justify-between bg-barro-deep px-5 py-4 text-papel">
-          <p className="font-display text-xl font-semibold">En la cocina</p>
-          <span className="badge bg-maiz text-barro-deep">Hoy</span>
-        </div>
-        <div className="flex flex-col gap-4 p-5 md:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="font-display text-4xl leading-none font-semibold text-cacao tabular-nums">#18</p>
-              <p className="mt-1.5 font-bold text-barro">Mesa 4</p>
-            </div>
-            <span className="badge bg-cilantro text-papel">Pagado</span>
+    <div aria-hidden className="drop-shadow-ticket -rotate-1">
+      <div className="ticket flex flex-col gap-3 px-5 pt-6 pb-7">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-cacao-suave">Comanda</p>
+            <p className="font-display text-[2.5rem] leading-none font-semibold tracking-tight text-cacao tabular-nums">
+              #18
+            </p>
           </div>
-          <ul className="flex flex-col gap-1.5 text-lg text-cacao">
-            <li>
-              <span className="font-bold tabular-nums">2 ×</span> Chilaquiles verdes
-            </li>
-            <li>
-              <span className="font-bold tabular-nums">1 ×</span> Agua de jamaica
-            </li>
-          </ul>
-          <p className="border-t-2 border-dashed border-line pt-4 font-display text-4xl font-semibold tabular-nums">
-            $195.00
-          </p>
-          <p className="text-sm text-cacao-suave">Cambia a “Pagado” en cuanto el cliente autoriza el CoDi.</p>
-        </div>
+          <span className="mt-1 shrink-0 -rotate-6 rounded-lg border-2 border-cilantro px-2.5 py-1 text-sm leading-none font-extrabold text-cilantro">
+            Pagado
+          </span>
+        </header>
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+          <span className="font-extrabold text-barro-deep">Para llevar</span>
+          <span className="font-semibold text-cacao-suave">Fonda Doña Lupe</span>
+        </p>
+        <hr className="ticket-rule" />
+        <ul className="flex flex-col gap-2 text-cacao">
+          <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-baseline">
+            <span className="font-display text-xl leading-none font-semibold text-barro tabular-nums">2×</span>
+            <span className="text-lg leading-snug font-semibold">Chilaquiles verdes</span>
+          </li>
+          <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-baseline">
+            <span className="font-display text-xl leading-none font-semibold text-barro tabular-nums">1×</span>
+            <span className="text-lg leading-snug font-semibold">Agua de jamaica</span>
+          </li>
+        </ul>
+        <hr className="ticket-rule" />
+        <p className="flex items-baseline justify-between gap-3">
+          <span className="text-sm font-bold text-cacao-suave">Total</span>
+          <span className="font-display text-2xl font-semibold tabular-nums">$195.00</span>
+        </p>
       </div>
     </div>
   );
@@ -581,7 +614,7 @@ const CHAT: { from: "cliente" | "bot"; text: string; time: string }[] = [
   },
   {
     from: "cliente",
-    text: "Dos de chilaquiles y un agua, para llevar",
+    text: "Dos de verdes y un agua, pa' llevar",
     time: "13:02",
   },
   {
