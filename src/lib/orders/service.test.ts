@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PeyError } from "@/lib/pey/client";
+import { MOCK_QR_PNG_BASE64, PeyError } from "@/lib/pey/client";
 import { businessDay } from "@/lib/domain/time";
 import { memoryOrdersRepo } from "./memory-repo";
 import { createOrdersService, type OrdersDeps } from "./service";
@@ -40,7 +40,7 @@ function setup(opts: { demoChargeCents?: number } = {}) {
     createPush: vi.fn<OrdersDeps["pey"]["createPush"]>(async () => ({ transactionId: `TX${++tx}`, codiId: "1" })),
     createQr: vi.fn<OrdersDeps["pey"]["createQr"]>(async () => ({
       qrId: `QR${++tx}`,
-      qrImageBase64: "aGVsbG8=",
+      qrImageBase64: MOCK_QR_PNG_BASE64,
       qrString: "{}",
     })),
     getTransaction: vi.fn<OrdersDeps["pey"]["getTransaction"]>(async () => ({
@@ -276,10 +276,19 @@ describe("requestQr", () => {
     expect(s.wa.sendImageBytes).toHaveBeenCalledWith(
       "PNID1",
       "5215512345678",
-      Buffer.from("aGVsbG8=", "base64"),
+      Buffer.from(MOCK_QR_PNG_BASE64, "base64"),
       expect.stringContaining("$375.00"),
     );
     expect(s.store.outbound.at(-1)).toMatchObject({ kind: "image" });
+  });
+
+  it("does not tell WhatsApp to send a QR that is not a PNG", async () => {
+    const s = setup();
+    await fullOrder(s);
+    await s.confirmAndCharge(ids);
+    s.pey.createQr.mockResolvedValueOnce({ qrId: "QRbad", qrImageBase64: "aGVsbG8=", qrString: "{}" });
+    expect(await s.requestQr(ids)).toEqual({ status: "pey_error", type: "NO_QR_IMAGE" });
+    expect(s.wa.sendImageBytes).not.toHaveBeenCalled();
   });
 
   it("works straight from a complete draft, which is how foreign numbers pay", async () => {
