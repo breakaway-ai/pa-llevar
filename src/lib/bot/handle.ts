@@ -17,7 +17,7 @@ export type BotRepo = {
   resolve(
     msg: InboundMessage,
   ): Promise<{
-    restaurant: { id: string; name: string; waPhoneNumberId: string; tableCount?: number | null };
+    restaurant: { id: string; name: string; waPhoneNumberId: string; tableCount?: number | null; tone?: string | null };
     customerId: string;
   } | null>;
   /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
@@ -30,6 +30,13 @@ export type BotRepo = {
   recentOrders(customerId: string, limit: number): Promise<CustomerOrder[]>;
   /** True when the owner took over this chat, from the panel or from WhatsApp. */
   isPaused(customerId: string, now: Date): Promise<boolean>;
+  /** True when the menu image was already sent in this window, so a burst cannot send it again. */
+  menuSentSince(customerId: string, since: Date): Promise<boolean>;
+  /** True when a text reply was already stored after this inbound message. */
+  hasReplyAfter(customerId: string, waMessageId: string): Promise<boolean>;
+  /** Holds the customer's turn. False when another run already holds it. */
+  claimTurn(customerId: string, owner: string): Promise<boolean>;
+  releaseTurn(customerId: string, owner: string): Promise<void>;
   saveOutbound(p: {
     restaurantId: string;
     customerId: string;
@@ -51,12 +58,31 @@ export type BotDeps = {
   demo: boolean;
   demoChargeCents?: number;
   now?: () => Date;
+  /** How long to wait so a burst of messages collapses into one reply. Tests use 0. */
+  debounceMs?: number;
+  /** Pause between lock attempts while another run holds the customer. */
+  retryMs?: number;
 };
 
-/** Builds the bot's entry point: one stored customer message in, the answers out. */
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** How long a second message can arrive and still share the first one's reply. */
+const BURST_MS = 1200;
+
+/**
+ * Builds the bot's entry point: one stored customer message in, the answers out.
+ *
+ * Two quick messages used to start two runs. Each one could pass the "I am the
+ * latest" check before the other was saved, send the menu, and then send its
+ * own reply after the model returned. A short wait collapses the burst, a
+ * per-customer lock keeps the sends in one run, and the menu is skipped when
+ * this chat already got the image.
+ */
 export function createInboundHandler(deps: BotDeps) {
   const { repo, wa } = deps;
   const now = deps.now ?? (() => new Date());
+  const debounceMs = deps.debounceMs ?? BURST_MS;
+  const retryMs = deps.retryMs ?? 250;
 
   return async function handleInbound(msg: InboundMessage): Promise<void> {
     const who = await repo.resolve(msg);
@@ -64,69 +90,99 @@ export function createInboundHandler(deps: BotDeps) {
     const { restaurant, customerId } = who;
     if (await repo.isPaused(customerId, now())) return;
 
+    if (debounceMs > 0) await sleep(debounceMs);
+    if (!(await repo.isLatestInbound(customerId, msg.waMessageId))) return;
+    if (await repo.hasReplyAfter(customerId, msg.waMessageId)) return;
+
+    let held = false;
+    for (let attempt = 0; attempt < 40 && !held; attempt++) {
+      if (attempt > 0) {
+        if (!(await repo.isLatestInbound(customerId, msg.waMessageId))) return;
+        await sleep(retryMs);
+      }
+      held = await repo.claimTurn(customerId, msg.waMessageId);
+    }
+    if (!held) return;
+
+    const stillOurs = async () =>
+      (await repo.isLatestInbound(customerId, msg.waMessageId)) &&
+      !(await repo.hasReplyAfter(customerId, msg.waMessageId));
+
     const say = async (body: string, modelMessages?: ModelMessage[]) => {
+      if (!(await stillOurs())) return;
       const { waMessageId } = await wa.sendText(restaurant.waPhoneNumberId, msg.waId, body);
       await repo.saveOutbound({ restaurantId: restaurant.id, customerId, kind: "text", body, waMessageId, modelMessages });
     };
 
     try {
-      await deps.reconcileExpired(restaurant.id);
-    } catch (err) {
-      console.error("[bot] no se pudieron conciliar los cobros vencidos", err);
-    }
+      if (!(await stillOurs())) return;
 
-    if (msg.kind !== "text") return say(ONLY_TEXT_REPLY);
+      try {
+        await deps.reconcileExpired(restaurant.id);
+      } catch (err) {
+        console.error("[bot] no se pudieron conciliar los cobros vencidos", err);
+      }
 
-    // People send several short messages in a row. Each one starts its own run, so only
-    // the run of the newest message answers, and it reads the whole conversation.
-    if (!(await repo.isLatestInbound(customerId, msg.waMessageId))) return;
+      if (msg.kind !== "text") return say(ONLY_TEXT_REPLY);
 
-    const menu = await deps.currentMenu(restaurant.id);
-    if (!menu) return say(NO_MENU_REPLY);
+      const menu = await deps.currentMenu(restaurant.id);
+      if (!menu) return say(NO_MENU_REPLY);
 
-    if (menu.imageUrl) {
-      const since = new Date(now().getTime() - NEW_CONVERSATION_MS);
-      if ((await repo.countRecentInbound(customerId, since, msg.waMessageId)) === 0) {
-        const caption = `Este es el menú de hoy en ${restaurant.name}`;
-        try {
-          const { waMessageId } = await wa.sendImage(restaurant.waPhoneNumberId, msg.waId, menu.imageUrl, caption);
-          await repo.saveOutbound({
-            restaurantId: restaurant.id,
-            customerId,
-            kind: "image",
-            body: caption,
-            waMessageId,
-          });
-        } catch (err) {
-          console.error("[bot] no se pudo mandar la imagen del menú", err);
+      if (menu.imageUrl && (await stillOurs())) {
+        const since = new Date(now().getTime() - NEW_CONVERSATION_MS);
+        const fresh = (await repo.countRecentInbound(customerId, since, msg.waMessageId)) === 0;
+        const already = await repo.menuSentSince(customerId, since);
+        if (fresh && !already) {
+          const caption = `Este es el menú de hoy en ${restaurant.name}`;
+          try {
+            const { waMessageId } = await wa.sendImage(restaurant.waPhoneNumberId, msg.waId, menu.imageUrl, caption);
+            await repo.saveOutbound({
+              restaurantId: restaurant.id,
+              customerId,
+              kind: "image",
+              body: caption,
+              waMessageId,
+            });
+          } catch (err) {
+            console.error("[bot] no se pudo mandar la imagen del menú", err);
+          }
         }
       }
-    }
 
-    let reply: string;
-    let turn: ModelMessage[] | undefined;
-    try {
-      const [history, orders] = await Promise.all([
-        repo.history(customerId, HISTORY_LIMIT),
-        repo.recentOrders(customerId, ORDERS_LIMIT),
-      ]);
-      // An earlier run may have answered in the meantime, and the menu image is stored as ours
-      // too. The model must be handed a conversation that ends with the customer.
-      while (history.at(-1)?.role === "assistant") history.pop();
-      ({ reply, messages: turn } = await deps.runAgent({
-        restaurant: { id: restaurant.id, name: restaurant.name, tableCount: restaurant.tableCount ?? null },
-        customerId,
-        menu,
-        history,
-        orders,
-        now: now(),
-        demo: deps.demo,
-        demoChargeCents: deps.demoChargeCents,
-      }));
-    } catch (err) {
-      console.error(`[bot] el agente falló con el mensaje ${msg.waMessageId}`, err);
-      reply = ERROR_REPLY;
+      if (!(await stillOurs())) return;
+
+      let reply: string;
+      let turn: ModelMessage[] | undefined;
+      try {
+        const [history, orders] = await Promise.all([
+          repo.history(customerId, HISTORY_LIMIT),
+          repo.recentOrders(customerId, ORDERS_LIMIT),
+        ]);
+        // An earlier run may have answered in the meantime, and the menu image is stored as ours
+        // too. The model must be handed a conversation that ends with the customer.
+        while (history.at(-1)?.role === "assistant") history.pop();
+        ({ reply, messages: turn } = await deps.runAgent({
+          restaurant: {
+            id: restaurant.id,
+            name: restaurant.name,
+            tableCount: restaurant.tableCount ?? null,
+            tone: restaurant.tone ?? null,
+          },
+          customerId,
+          menu,
+          history,
+          orders,
+          now: now(),
+          demo: deps.demo,
+          demoChargeCents: deps.demoChargeCents,
+        }));
+      } catch (err) {
+        console.error(`[bot] el agente falló con el mensaje ${msg.waMessageId}`, err);
+        reply = ERROR_REPLY;
+      }
+      await say(reply, turn);
+    } finally {
+      await repo.releaseTurn(customerId, msg.waMessageId);
     }
-    await say(reply, turn);
   };
 }

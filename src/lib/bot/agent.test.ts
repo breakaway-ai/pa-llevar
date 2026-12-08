@@ -42,6 +42,7 @@ function fakeOrders() {
       totalCents: 12000,
       missing: [],
       tableCount: null,
+      onAccount: false,
     })),
     confirmAndCharge: vi.fn<AgentOrders["confirmAndCharge"]>(async () => ({
       status: "charged",
@@ -178,6 +179,18 @@ describe("runAgent", () => {
     const { model } = scripted(set, set, set, set, set, toolCall("confirm_and_charge", {}));
     await expect(runAgent(ctx, { model, orders })).rejects.toThrow();
     expect(orders.confirmAndCharge).not.toHaveBeenCalled();
+  });
+
+  it("passes an open tab through to the draft", async () => {
+    const orders = fakeOrders();
+    const { model } = scripted(
+      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }], service: "mesa", table: 4, tab: true }),
+      text("Quedó anotado en tu cuenta."),
+    );
+    await runAgent(ctx, { model, orders });
+    expect(orders.setDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ service: "mesa", tableLabel: "4", tab: true }),
+    );
   });
 
   it("accepts null fields and a numeric table from the model", async () => {

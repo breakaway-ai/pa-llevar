@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { clampPage, pageCount, pageRange, parseInstant, parsePage } from "./page";
+import { CUSTOMER_PAGE_SIZE, clampPage, pageCount, pageRange, parseInstant, parsePage } from "./page";
 
 it("reads a page number and ignores anything else", () => {
   expect(parsePage(undefined)).toBe(1);
@@ -8,6 +8,12 @@ it("reads a page number and ignores anything else", () => {
   expect(parsePage("0")).toBe(1);
   expect(parsePage("2.5")).toBe(1);
   expect(parsePage("no")).toBe(1);
+});
+
+it("pages customers by tens, so the controls appear past the first page", () => {
+  expect(CUSTOMER_PAGE_SIZE).toBe(10);
+  expect(pageCount(10, CUSTOMER_PAGE_SIZE)).toBe(1);
+  expect(pageCount(11, CUSTOMER_PAGE_SIZE)).toBe(2);
 });
 
 it("counts pages and clamps a request past the end", () => {

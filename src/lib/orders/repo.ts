@@ -26,6 +26,8 @@ export type Order = {
   tableLabel: string | null;
   status: OrderStatus;
   totalCents: number;
+  /** Open dine-in tab, including while its bill is waiting for CoDi. */
+  tab: boolean;
 };
 
 export type OrderLine = {
@@ -53,7 +55,11 @@ export type OrdersRepo = {
   getCustomer(id: string): Promise<Customer | null>;
   /** The published menu of that business day, if any. */
   currentMenu(restaurantId: string, businessDay: string): Promise<{ menuId: string; dishes: MenuDish[] } | null>;
-  findOrder(restaurantId: string, customerId: string, status: "draft" | "awaiting_payment"): Promise<Order | null>;
+  findOrder(
+    restaurantId: string,
+    customerId: string,
+    status: "draft" | "on_account" | "awaiting_payment",
+  ): Promise<Order | null>;
   getOrder(id: string): Promise<Order | null>;
   createDraft(p: { restaurantId: string; customerId: string; menuId: string }): Promise<Order>;
   saveDraft(
@@ -64,6 +70,7 @@ export type OrdersRepo = {
       tableLabel: string | null;
       totalCents: number;
       lines: OrderLine[];
+      tab: boolean;
     },
   ): Promise<void>;
   getLines(orderId: string): Promise<OrderLine[]>;

@@ -13,6 +13,14 @@ export function createOrdersPanel(deps: { repo: Pick<OrdersRepo, "getOrder" | "m
       }
       return true;
     },
+
+    /** Voids an open tab without charging it. */
+    async closeTab(restaurantId: string, orderId: string): Promise<boolean> {
+      const order = await deps.repo.getOrder(orderId);
+      if (!order || order.restaurantId !== restaurantId) throw new Error("No autorizado");
+      if (order.status !== "on_account") throw new Error("Esa cuenta ya no está abierta");
+      return deps.repo.moveOrder(orderId, ["on_account"], "cancelled");
+    },
   };
 }
 

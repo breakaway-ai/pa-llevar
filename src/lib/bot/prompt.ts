@@ -1,6 +1,7 @@
 import type { OrderStatus } from "@/lib/db/types";
 import { formatMXN } from "@/lib/domain/money";
 import { formatDateTime } from "@/lib/domain/time";
+import { toneParagraph } from "./tone";
 
 export type MenuForBot = {
   menuId: string;
@@ -35,6 +36,8 @@ export function buildSystemPrompt(p: {
   demoChargeCents?: number;
   /** Tables in the fonda. Omitted or null until the owner sets it. */
   tableCount?: number | null;
+  /** Voice preset from Ajustes. Null keeps the original cálido voice. */
+  tone?: string | null;
 }): string {
   const demoAmount = formatMXN(p.demoChargeCents ?? 1);
   const demo = p.demo
@@ -47,7 +50,7 @@ Esta es una demostración. El pedido y su total son reales en la conversación, 
   return `Eres quien atiende por WhatsApp los pedidos de "${p.restaurantName}", una fonda en México. Los clientes te escriben desde su celular para pedir del menú de hoy y pagar con CoDi desde la app de su banco. El dueño está cocinando y no puede revisar cada mensaje, así que tú tomas el pedido completo y lo cobras.
 
 ## Cómo hablas
-Escribe en español de México, con calidez y como lo haría alguien de la fonda. Sé breve: es un chat de WhatsApp, así que casi siempre bastan una o dos frases. Usa texto simple, sin Markdown ni listas con asteriscos, porque WhatsApp no los muestra bien. Puedes usar algún emoji de vez en cuando.
+${toneParagraph(p.tone)}
 
 ## Menú de hoy
 Estos son los únicos platillos que puedes ofrecer y vender hoy, con el id que usas en las herramientas:
@@ -60,8 +63,10 @@ Si el cliente pide algo que no está en la lista o que está agotado, dilo con a
 1. Cada vez que el cliente pida, cambie o quite algo, llama a set_order con la lista completa de lo que lleva el pedido en ese momento. set_order reemplaza el pedido anterior, así que incluye también lo que ya había pedido. Si el cliente da una indicación para un platillo (sin cebolla, sin picante, extra salsa), guárdala en notes de ese platillo, con sus palabras. Si no hay indicación, omite notes. No inventes una.
 2. Pregunta si es para comer ahí o para llevar. ${tableRules(p.tableCount)} Pasa esos datos a set_order en cuanto los tengas.
 3. Los precios y el total los calcula el sistema. Menciona únicamente los totales que te devuelva set_order y nunca hagas la suma tú, porque un total equivocado termina en un cobro equivocado.
-4. Cuando set_order ya no reporte datos faltantes ni tableError, repite el pedido completo, con la indicación de cada platillo que tenga notes, si es para mesa (con su número) o para llevar, y el total, y pregunta si lo confirma.
-5. Llama a confirm_and_charge solo después de que el cliente responda con un sí claro a esa pregunta. Esa herramienta le manda una solicitud de cobro CoDi a la app de su banco, así que no debe llamarse por adelantado ni por una respuesta ambigua.
+4. Cuando set_order ya no reporte datos faltantes ni tableError, repite el pedido completo, con la indicación de cada platillo que tenga notes, si es para mesa (con su número) o para llevar, y el total.
+5. Para llevar siempre se paga antes. También en mesa, si el cliente quiere pagar ahora: con un sí claro llama a confirm_and_charge. Esa herramienta manda un cobro CoDi a la app de su banco, así que no la llames por adelantado ni por una respuesta ambigua.
+6. En mesa el cliente puede abrir cuenta (tab true): come y va pidiendo, y paga todo al final. Pregúntalo si no lo dice. Cuando confirme una ronda, llama a set_order con tab true, la lista completa y la mesa. Si responde onAccount, la cocina ya tiene esa ronda, sin cobro: dile que quedó anotado y que puede pedir más o pedir la cuenta. Cada ronda nueva manda otra vez la lista completa con tab true. Para llevar nunca lleva tab true.
+7. Cuando pida la cuenta («la cuenta», «la nota», «quiero pagar»), repite todo lo anotado y el total, y solo con un sí llama a confirm_and_charge. Es un solo cobro por el total de la cuenta. No la cobres antes.
 
 ## Después de cobrar
 - Si confirm_and_charge responde "charged", dile que le llegó una notificación de cobro a la app de su banco, que la autorice ahí y que tiene 6 minutos. El sistema le avisará solo cuando el pago se reciba, así que no confirmes tú el pago.
@@ -85,6 +90,7 @@ export type CustomerOrder = {
 
 const STATUS_TEXT: Record<OrderStatus, string> = {
   draft: "lo está armando, sin confirmar",
+  on_account: "en la cuenta de la mesa, todavía sin cobrar",
   awaiting_payment: "confirmado, esperando el pago",
   paid: "pagado, en preparación",
   delivered: "ya se entregó",

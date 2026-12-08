@@ -27,6 +27,14 @@ it("tells the bot to store dish notes and to repeat them", () => {
   expect(prompt).toContain("sin cebolla");
 });
 
+it("keeps the charging rules when the owner picks a voice", () => {
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false, tone: "formal" });
+  expect(prompt).toContain("usted");
+  expect(prompt).toContain("confirm_and_charge");
+  expect(prompt).toContain("tab true");
+  expect(buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false })).not.toContain("de usted");
+});
+
 it("tells the bot the table range only when the fonda set one", () => {
   const open = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
   expect(open).toContain("pregunta el número de mesa");

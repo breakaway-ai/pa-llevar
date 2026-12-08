@@ -7,15 +7,16 @@ import { Alert, EmptyState } from "@/components/ui";
 import type { BoardOrder } from "@/lib/panel/queries";
 import { OrderCard } from "../order-card";
 import { useLiveRefresh } from "../use-live-refresh";
-import { markDelivered, reconcile, simulateCodiPayment } from "./actions";
+import { chargeTab, closeTab, markDelivered, reconcile, simulateCodiPayment } from "./actions";
 
 const RECONCILE_EVERY_MS = 30_000;
 
-function kitchenStatus(toPrepare: number, waiting: number): string {
+function kitchenStatus(tabs: number, toPrepare: number, waiting: number): string {
+  const open = tabs === 0 ? "" : tabs === 1 ? "1 cuenta abierta." : `${tabs} cuentas abiertas.`;
   const prepare =
     toPrepare === 0 ? "Sin pedidos por entregar." : toPrepare === 1 ? "1 pedido por entregar." : `${toPrepare} pedidos por entregar.`;
-  if (waiting === 0) return prepare;
-  return `${waiting === 1 ? "1 pedido esperando pago." : `${waiting} pedidos esperando pago.`} ${prepare}`;
+  const wait = waiting === 0 ? "" : waiting === 1 ? "1 pedido esperando pago." : `${waiting} pedidos esperando pago.`;
+  return [open, wait, prepare].filter(Boolean).join(" ");
 }
 
 export function LiveOrders({
@@ -53,6 +54,22 @@ export function LiveOrders({
     });
   }
 
+  function charge(orderId: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await chargeTab(orderId);
+      if (!result.ok) setError(result.error);
+    });
+  }
+
+  function close(orderId: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await closeTab(orderId);
+      if (!result.ok) setError(result.error);
+    });
+  }
+
   function simulate(orderId: string) {
     setError(null);
     startTransition(async () => {
@@ -61,12 +78,14 @@ export function LiveOrders({
     });
   }
 
+  const tabs = orders.filter((order) => order.status === "on_account").length;
   const toPrepare = orders.filter((order) => order.status === "paid").length;
   const waiting = orders.filter((order) => order.status === "awaiting_payment").length;
-  const status = kitchenStatus(toPrepare, waiting);
+  const status = kitchenStatus(tabs, toPrepare, waiting);
 
   // Grouped for reading only; each column keeps the order the server sent (oldest first).
   const columns = [
+    { key: "cuenta", title: "En cuenta", empty: "Nadie tiene cuenta abierta.", match: ["on_account"] },
     { key: "pago", title: "Esperando pago", empty: "Nadie está esperando pago.", match: ["awaiting_payment"] },
     { key: "entregar", title: "Por entregar", empty: "Nada por entregar.", match: ["paid"] },
     { key: "cerrados", title: "Cerrados", empty: "Todavía no se cierra ningún pedido.", match: ["delivered", "expired", "cancelled"] },
@@ -75,6 +94,16 @@ export function LiveOrders({
   function actions(order: BoardOrder) {
     return (
       <>
+        {order.status === "on_account" ? (
+          <>
+            <button type="button" disabled={pending} onClick={() => charge(order.id)} className="btn btn-cilantro">
+              Cobrar cuenta
+            </button>
+            <button type="button" disabled={pending} onClick={() => close(order.id)} className="btn btn-secondary">
+              Cerrar cuenta
+            </button>
+          </>
+        ) : null}
         {order.status === "paid" ? (
           <button type="button" disabled={pending} onClick={() => deliver(order.id)} className="btn btn-cilantro">
             Marcar entregado
@@ -109,12 +138,12 @@ export function LiveOrders({
             : "Cuando un cliente pida por WhatsApp, el pedido aparece aquí al momento. Si todavía no publicas el menú, empieza con una foto del pizarrón."}
         </EmptyState>
       ) : (
-        <div className="grid gap-x-5 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-x-5 gap-y-7 md:grid-cols-2 xl:grid-cols-4">
           {columns.map((column) => (
             <details
               key={column.key}
               open
-              className={`group min-w-0 ${column.key === "cerrados" ? "md:col-span-2 xl:col-span-1" : ""}`}
+              className="group min-w-0"
             >
               <summary className="tap -mx-2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-2 [&::-webkit-details-marker]:hidden">
                 <h2 className="flex flex-1 items-center gap-2 font-display text-xl font-semibold text-barro-deep">

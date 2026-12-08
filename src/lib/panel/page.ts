@@ -1,4 +1,5 @@
 export const LIST_PAGE_SIZE = 20;
+export const CUSTOMER_PAGE_SIZE = 10;
 export const ORDER_PAGE_SIZE = 10;
 export const THREAD_PAGE_SIZE = 40;
 

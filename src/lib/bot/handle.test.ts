@@ -26,6 +26,7 @@ function setup(
     latest?: boolean;
     paused?: boolean;
     history?: { role: "user" | "assistant"; text: string }[];
+    debounceMs?: number;
   } = {},
 ) {
   const sent: { kind: "text" | "image"; body: string; url?: string }[] = [];
@@ -40,6 +41,10 @@ function setup(
     isLatestInbound: vi.fn(async () => opts.latest ?? true),
     recentOrders: vi.fn(async () => []),
     isPaused: vi.fn(async () => opts.paused ?? false),
+    menuSentSince: vi.fn(async () => false),
+    hasReplyAfter: vi.fn(async () => false),
+    claimTurn: vi.fn(async () => true),
+    releaseTurn: vi.fn(async () => {}),
     saveOutbound: vi.fn(async (p) => {
       saved.push({ kind: p.kind, body: p.body });
     }),
@@ -62,6 +67,8 @@ function setup(
     },
     demo: false,
     now: () => new Date("2026-12-05T19:00:00Z"),
+    debounceMs: opts.debounceMs ?? 0,
+    retryMs: 0,
   } satisfies BotDeps;
   return { handle: createInboundHandler(deps), deps, repo, sent, saved };
 }
@@ -101,7 +108,7 @@ describe("handleInbound", () => {
     );
     expect(s.deps.runAgent).toHaveBeenCalledWith(
       expect.objectContaining({
-        restaurant: { id: "rest-1", name: "Fonda Doña Mary", tableCount: null },
+        restaurant: { id: "rest-1", name: "Fonda Doña Mary", tableCount: null, tone: null },
         customerId: "cust-1",
         menu,
         history: [{ role: "user", text: "Hola" }],
@@ -160,6 +167,48 @@ describe("handleInbound", () => {
     vi.mocked(s.repo.resolve).mockResolvedValueOnce(null);
     await s.handle(msg());
     expect(s.sent).toEqual([]);
+  });
+
+  it("does not send the menu again when this chat already got the image", async () => {
+    const s = setup();
+    vi.mocked(s.repo.menuSentSince).mockResolvedValue(true);
+    await s.handle(msg());
+    expect(s.sent.map((m) => m.kind)).toEqual(["text"]);
+    expect(s.deps.wa.sendImage).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet when this message was already answered", async () => {
+    const s = setup();
+    vi.mocked(s.repo.hasReplyAfter).mockResolvedValue(true);
+    await s.handle(msg());
+    expect(s.sent).toEqual([]);
+    expect(s.deps.runAgent).not.toHaveBeenCalled();
+  });
+
+  it("drops the reply if a newer message arrived while the model was thinking", async () => {
+    const s = setup();
+    s.deps.runAgent.mockImplementation(async () => {
+      vi.mocked(s.repo.isLatestInbound).mockResolvedValue(false);
+      return { reply: "Te mando el menú otra vez", messages: [] };
+    });
+    await s.handle(msg());
+    expect(s.sent.map((m) => m.kind)).toEqual(["image"]);
+    expect(s.deps.wa.sendText).not.toHaveBeenCalled();
+  });
+
+  it("answers a burst once and sends the menu a single time", async () => {
+    let latest = "wamid.A";
+    const s = setup({ debounceMs: 40 });
+    vi.mocked(s.repo.isLatestInbound).mockImplementation(async (_customer, waMessageId) => waMessageId === latest);
+    vi.mocked(s.repo.menuSentSince).mockImplementation(async () => s.saved.some((m) => m.kind === "image"));
+    const first = s.handle(msg({ waMessageId: "wamid.A", text: "hola" }));
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    latest = "wamid.B";
+    const second = s.handle(msg({ waMessageId: "wamid.B", text: "qué traes hoy" }));
+    await Promise.all([first, second]);
+    expect(s.sent.filter((m) => m.kind === "image")).toHaveLength(1);
+    expect(s.sent.filter((m) => m.kind === "text")).toHaveLength(1);
+    expect(s.deps.runAgent).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the answer to the newest message when the customer sent two in a row", async () => {
