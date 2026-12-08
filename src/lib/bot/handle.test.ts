@@ -61,6 +61,7 @@ function setup(
         return { waMessageId: `wamid.OUT${++n}` };
       }),
     },
+    requestQr: vi.fn<NonNullable<BotDeps["requestQr"]>>(),
     demo: false,
     now: () => new Date("2026-12-05T19:00:00Z"),
   } satisfies BotDeps;
