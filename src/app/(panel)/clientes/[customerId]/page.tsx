@@ -1,23 +1,29 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRestaurant } from "@/lib/auth";
-import { BackLink, PhoneLink, Stat } from "@/components/ui";
+import { BackLink, Pager, PhoneLink, Stat } from "@/components/ui";
 import { formatMXN } from "@/lib/domain/money";
 import { businessDay, formatDayLabel } from "@/lib/domain/time";
-import { customerOrders, getCustomer, isUuid } from "@/lib/panel/queries";
+import { parsePage } from "@/lib/panel/page";
+import { customerOrders, customerSpend, getCustomer, isUuid } from "@/lib/panel/queries";
 import { OrderCard } from "../../order-card";
 
 export const metadata = { title: "Cliente · Pa' llevar" };
 
-export default async function CustomerPage({ params }: PageProps<"/clientes/[customerId]">) {
+export default async function CustomerPage({
+  params,
+  searchParams,
+}: PageProps<"/clientes/[customerId]">) {
   const { customerId } = await params;
+  const { pagina } = await searchParams;
   const { restaurant } = await requireRestaurant();
   if (!isUuid(customerId)) notFound();
   const customer = await getCustomer(restaurant.id, customerId);
   if (!customer) notFound();
-  const orders = await customerOrders(restaurant.id, customerId);
-  const paid = orders.filter((o) => o.status === "paid" || o.status === "delivered");
-  const spent = paid.reduce((sum, o) => sum + o.totalCents, 0);
+  const [orders, spent] = await Promise.all([
+    customerOrders(restaurant.id, customerId, parsePage(pagina)),
+    customerSpend(restaurant.id, customerId),
+  ]);
   const showPhone = Boolean(customer.phone && customer.phone !== customer.name);
 
   return (
@@ -34,18 +40,18 @@ export default async function CustomerPage({ params }: PageProps<"/clientes/[cus
       </header>
 
       <dl className="grid max-w-xl grid-cols-2 gap-3">
-        <Stat label="Pedidos pagados" value={String(paid.length)} />
-        <Stat label="Total gastado" value={formatMXN(spent)} />
+        <Stat label="Pedidos pagados" value={String(spent.orders)} />
+        <Stat label="Total gastado" value={formatMXN(spent.spentCents)} />
       </dl>
 
       <h2 className="font-display text-section font-semibold text-barro-deep">Historial</h2>
-      {orders.length === 0 ? (
+      {orders.total === 0 ? (
         <p className="card max-w-xl p-4 leading-relaxed text-cacao-suave">
           Todavía no ha pagado un pedido. Cuando lo haga, queda en este historial.
         </p>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
-          {orders.map((order) => (
+          {orders.items.map((order) => (
             <li key={order.id}>
               <OrderCard order={order} showCustomer={false}>
                 <time dateTime={order.createdAt} className="text-sm font-semibold text-cacao-suave capitalize">
@@ -56,6 +62,11 @@ export default async function CustomerPage({ params }: PageProps<"/clientes/[cus
           ))}
         </ul>
       )}
+      <Pager
+        page={orders.page}
+        pages={orders.pages}
+        href={(page) => (page <= 1 ? `/clientes/${customer.id}` : `/clientes/${customer.id}?pagina=${page}`)}
+      />
     </div>
   );
 }

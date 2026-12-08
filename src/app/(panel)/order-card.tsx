@@ -48,8 +48,12 @@ export function OrderCard(props: { order: BoardOrder; showCustomer?: boolean; ch
           </span>
         </header>
 
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
-          {service ? <span className="font-extrabold text-barro-deep">{service}</span> : null}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          {order.service === "mesa" && service ? (
+            <span className="badge bg-maiz text-maiz-deep">{service}</span>
+          ) : service ? (
+            <span className="font-extrabold text-barro-deep">{service}</span>
+          ) : null}
           {showCustomer ? <span className="min-w-0 truncate font-semibold text-cacao-suave">{order.customer.name}</span> : null}
           <time dateTime={order.createdAt} className="ml-auto shrink-0 text-cacao-suave tabular-nums">
             {formatTime(order.createdAt)}
@@ -65,7 +69,9 @@ export function OrderCard(props: { order: BoardOrder; showCustomer?: boolean; ch
               <span className="text-lg leading-snug font-semibold">
                 {item.name}
                 {item.notes ? (
-                  <span className="mt-0.5 block text-sm font-normal text-cacao-suave italic">{item.notes}</span>
+                  <span className="mt-1 block rounded-lg bg-maiz px-2 py-1 text-sm font-bold text-maiz-deep">
+                    Nota: {item.notes}
+                  </span>
                 ) : null}
               </span>
             </li>

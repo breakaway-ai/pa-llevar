@@ -26,6 +26,8 @@ export type RestaurantRow = Base & {
   wa_connected_at: string | null;
   thank_on_delivery: boolean;
   google_review_url: string | null;
+  /** How many tables the fonda has. Null until the owner sets it in Ajustes. */
+  table_count: number | null;
 };
 export type WhatsAppCredentialRow = {
   restaurant_id: string;
@@ -63,6 +65,12 @@ export type CustomerRow = Base & {
   bot_paused_manual: boolean;
   bot_paused_until: string | null;
   bot_pause_reason: BotPauseReason | null;
+  /** Preview of the latest message, kept so the chat list can be paged. */
+  last_message_at: string | null;
+  last_message_body: string | null;
+  last_message_kind: string | null;
+  last_message_direction: "in" | "out" | null;
+  last_message_actor: MessageActor | null;
 };
 export type MessageRow = Base & {
   restaurant_id: string;
@@ -128,7 +136,15 @@ export type Database = {
     Tables: {
       restaurants: Table<
         RestaurantRow,
-        Auto | "wa_phone_number_id" | "pey_bank_account_id" | "wa_waba_id" | "wa_display_phone" | "wa_connected_at" | "thank_on_delivery" | "google_review_url"
+        | Auto
+        | "wa_phone_number_id"
+        | "pey_bank_account_id"
+        | "wa_waba_id"
+        | "wa_display_phone"
+        | "wa_connected_at"
+        | "thank_on_delivery"
+        | "google_review_url"
+        | "table_count"
       >;
       whatsapp_credentials: Table<
         WhatsAppCredentialRow,
@@ -139,7 +155,17 @@ export type Database = {
       dishes: Table<DishRow, Auto | "description" | "emoji" | "category" | "available" | "position">;
       customers: Table<
         CustomerRow,
-        Auto | "phone10" | "name" | "bot_paused_manual" | "bot_paused_until" | "bot_pause_reason"
+        | Auto
+        | "phone10"
+        | "name"
+        | "bot_paused_manual"
+        | "bot_paused_until"
+        | "bot_pause_reason"
+        | "last_message_at"
+        | "last_message_body"
+        | "last_message_kind"
+        | "last_message_direction"
+        | "last_message_actor"
       >;
       messages: Table<MessageRow, Auto | "kind" | "body" | "wa_message_id" | "actor" | "model_messages">;
       orders: Table<OrderRow, Auto | "service" | "table_label" | "status" | "total_cents" | "paid_at">;
@@ -152,6 +178,18 @@ export type Database = {
     Functions: {
       next_order_number: { Args: { p_restaurant: string }; Returns: number };
       my_restaurant_ids: { Args: Record<string, never>; Returns: string[] };
+      customer_stats_page: {
+        Args: { p_restaurant: string; p_limit: number; p_offset: number };
+        Returns: {
+          id: string;
+          name: string | null;
+          phone10: string | null;
+          wa_id: string;
+          orders: number;
+          spent_cents: number;
+          last_order_at: string | null;
+        }[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
