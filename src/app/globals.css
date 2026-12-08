@@ -426,6 +426,21 @@
   }
 }
 
+/* El loop del personaje se esconde si el sistema pide menos movimiento. */
+.cast-still {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cast-loop {
+    display: none;
+  }
+
+  .cast-still {
+    display: block;
+  }
+}
+
 /* Landing: con JS y sin movimiento reducido, GSAP muestra esto (src/app/_landing/animations.tsx). */
 @media (prefers-reduced-motion: no-preference) {
   [data-motion] :is([data-hero], [data-hero-card], [data-papel], [data-reveal], [data-step], [data-bubble]) {
