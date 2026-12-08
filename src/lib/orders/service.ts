@@ -3,6 +3,7 @@ import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
 import { businessDay } from "@/lib/domain/time";
 import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
+import { renderCodiQr } from "@/lib/pey/qr-image";
 import { WhatsAppError, type sendImageBytes, type sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
 import { validateTableLabel, type TableProblem } from "./table";
@@ -308,7 +309,7 @@ export function createOrdersService(deps: OrdersDeps) {
         metadata: { orderId: order.id, restaurantId: restaurant.id },
         ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
       });
-      const png = qr.qrImageBase64 ? qrPng(qr.qrImageBase64) : null;
+      const png = (await renderCodiQr(qr.qrString)) ?? (qr.qrImageBase64 ? qrPng(qr.qrImageBase64) : null);
       if (!png) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó un PNG del QR");
       await repo.createCharge({
         orderId: order.id,

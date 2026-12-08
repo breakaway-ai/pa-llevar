@@ -79,6 +79,32 @@ export function parseInbound(payload: unknown): InboundMessage[] {
 
 export type SaveResult = "saved" | "duplicate" | "unknown_restaurant";
 
+export type FailedStatus = { id: string; recipient: string; code: number | null; detail: string };
+
+/** Image sends can return a message id and then fail. The failure only shows up here. */
+export function failedStatuses(payload: unknown): FailedStatus[] {
+  const out: FailedStatus[] = [];
+  for (const entry of arr(obj(payload).entry)) {
+    for (const change of arr(obj(entry).changes)) {
+      for (const raw of arr(obj(obj(change).value).statuses)) {
+        const status = obj(raw);
+        if (status.status !== "failed") continue;
+        const id = str(status.id);
+        if (!id) continue;
+        const error = obj(arr(status.errors)[0]);
+        const data = obj(error.error_data);
+        out.push({
+          id,
+          recipient: str(status.recipient_id) ?? "-",
+          code: typeof error.code === "number" ? error.code : null,
+          detail: str(data.details) ?? str(error.message) ?? str(error.title) ?? "sin detalle",
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /** A message the owner sent from the WhatsApp Business app (smb_message_echoes). */
 export type OwnerEcho = {
   phoneNumberId: string;
@@ -147,6 +173,12 @@ export function createWhatsAppHandlers(deps: WhatsAppWebhookDeps) {
       payload = JSON.parse(rawBody);
     } catch {
       return Response.json({ ok: true });
+    }
+
+    for (const failure of failedStatuses(payload)) {
+      console.error(
+        `[whatsapp] mensaje ${failure.id} a ${failure.recipient} falló: ${failure.code ?? "-"} ${failure.detail}`,
+      );
     }
 
     // Saving happens before answering: if it fails Meta redelivers and nothing is lost.

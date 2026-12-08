@@ -1,6 +1,13 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { createWhatsAppHandlers, parseInbound, parseOwnerEchoes, type InboundMessage, type SaveResult } from "./inbound";
+import {
+  createWhatsAppHandlers,
+  failedStatuses,
+  parseInbound,
+  parseOwnerEchoes,
+  type InboundMessage,
+  type SaveResult,
+} from "./inbound";
 import textFixture from "./fixtures/text.json";
 import audioFixture from "./fixtures/audio.json";
 import imageFixture from "./fixtures/image.json";
@@ -23,6 +30,27 @@ describe("parseInbound", () => {
 
   it("returns nothing for delivery statuses", () => {
     expect(parseInbound(statusFixture)).toEqual([]);
+    expect(failedStatuses(statusFixture)).toEqual([]);
+  });
+
+  it("reads a failed image delivery", () => {
+    const payload = structuredClone(statusFixture) as {
+      entry: { changes: { value: { statuses: Record<string, unknown>[] } }[] }[];
+    };
+    payload.entry[0].changes[0].value.statuses[0] = {
+      id: "wamid.QR1",
+      status: "failed",
+      recipient_id: "5215512345678",
+      errors: [{ code: 131053, title: "Media upload error", error_data: { details: "Image file format is not supported" } }],
+    };
+    expect(failedStatuses(payload)).toEqual([
+      {
+        id: "wamid.QR1",
+        recipient: "5215512345678",
+        code: 131053,
+        detail: "Image file format is not supported",
+      },
+    ]);
   });
 
   it("classifies audio and image messages", () => {

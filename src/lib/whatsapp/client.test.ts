@@ -70,13 +70,16 @@ describe("sendImage", () => {
 
 describe("sendImageBytes", () => {
   it("uploads the png and sends it by media id", async () => {
+    const png = Buffer.from("hola-qr-png-bytes-hola-qr-png-bytes");
     const fn = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "media-1" }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ file_size: png.length, mime_type: "image/png" }), { status: 200 }),
+      )
       .mockResolvedValueOnce(new Response(JSON.stringify({ messages: [{ id: "wamid.QR" }] }), { status: 200 }));
     vi.stubGlobal("fetch", fn);
 
-    const png = Buffer.from("hola");
     expect(await sendImageBytes("PNID1", "5215512345678", png, "Escanea", "restaurant-token")).toEqual({
       waMessageId: "wamid.QR",
     });
@@ -84,25 +87,43 @@ describe("sendImageBytes", () => {
     const [uploadUrl, uploadInit] = fn.mock.calls[0] as unknown as [string, RequestInit];
     expect(uploadUrl).toBe("https://graph.facebook.com/v25.0/PNID1/media");
     expect(uploadInit.method).toBe("POST");
-    expect(new Headers(uploadInit.headers).get("authorization")).toBe("Bearer restaurant-token");
-    expect(new Headers(uploadInit.headers).has("content-type")).toBe(false);
-    expect(uploadInit.body).toBeInstanceOf(FormData);
-    const form = uploadInit.body as FormData;
-    expect(form.get("messaging_product")).toBe("whatsapp");
-    expect(form.get("type")).toBe("image/png");
-    const file = form.get("file");
-    expect(file).toBeInstanceOf(Blob);
-    expect(await (file as Blob).text()).toBe("hola");
+    const uploadHeaders = new Headers(uploadInit.headers);
+    expect(uploadHeaders.get("authorization")).toBe("Bearer restaurant-token");
+    expect(uploadHeaders.get("content-type")).toMatch(/^multipart\/form-data; boundary=/);
+    expect(uploadHeaders.get("content-length")).toBe(String(Buffer.from(uploadInit.body as Uint8Array).length));
+    const raw = Buffer.from(uploadInit.body as Uint8Array).toString("latin1");
+    expect(raw).toContain('name="messaging_product"');
+    expect(raw).toContain("whatsapp");
+    expect(raw).toContain('name="file"; filename="codi-qr.png"');
+    expect(raw).toContain("Content-Type: image/png");
+    expect(raw).toContain(png.toString("latin1"));
 
-    const [sendUrl, sendInit] = fn.mock.calls[1] as unknown as [string, RequestInit];
+    const [checkUrl] = fn.mock.calls[1] as unknown as [string, RequestInit];
+    expect(checkUrl).toBe("https://graph.facebook.com/v25.0/media-1");
+
+    const [sendUrl, sendInit] = fn.mock.calls[2] as unknown as [string, RequestInit];
     expect(sendUrl).toBe("https://graph.facebook.com/v25.0/PNID1/messages");
     expect(JSON.parse(String(sendInit.body))).toEqual({
       messaging_product: "whatsapp",
+      recipient_type: "individual",
       to: "5215512345678",
       type: "image",
       image: { id: "media-1", caption: "Escanea" },
     });
     expect(new Headers(sendInit.headers).get("authorization")).toBe("Bearer restaurant-token");
+  });
+
+  it("refuses to send a media id that WhatsApp stored incomplete", async () => {
+    const png = Buffer.from("hola-qr-png-bytes-hola-qr-png-bytes");
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "media-1" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ file_size: 1, mime_type: "image/png" }), { status: 200 }));
+    vi.stubGlobal("fetch", fn);
+    const err = await sendImageBytes("PNID1", "5215512345678", png, "Escanea").catch((e) => e);
+    expect(err).toBeInstanceOf(WhatsAppError);
+    expect(err.message).toContain("incompleta");
+    expect(fn).toHaveBeenCalledTimes(2);
   });
 
   it("does not send the message when WhatsApp rejects the image", async () => {

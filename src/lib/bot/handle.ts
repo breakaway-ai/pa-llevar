@@ -12,6 +12,10 @@ const ORDERS_LIMIT = 5;
 /** A customer silent for this long is starting a new conversation and gets the menu image. */
 const NEW_CONVERSATION_MS = 6 * 60 * 60 * 1000;
 const QR_ASK = /\bqr\b|c[oó]digo\s+qr/i;
+/** The customer already got a "sent" and is saying the picture is not in the chat. */
+const QR_MISSING = /no\s+(me\s+|te\s+)?(lleg|aparece|veo|hay|sali[oó]|est[aá])|sigue\s+sin|d[oó]nde\s+est[aá]/i;
+const QR_IMAGE_REPLY = "Ahí va la imagen del código QR. Ábrela y escanéala con la app de tu banco, opción CoDi.";
+const QR_FAILED_REPLY = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
 
 /** Whether this turn already got an image out. The model often says it sent the QR without calling the tool. */
 function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" | "absent" {
@@ -28,10 +32,6 @@ function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" |
     }
   }
   return saw ? "failed" : "absent";
-}
-
-function claimsQrSent(reply: string): boolean {
-  return /mand[eé]|envi[eé]|aqu[ií] en el chat/i.test(reply) && !/no pude|no se pudo|problema/i.test(reply);
 }
 
 export type BotRepo = {
@@ -153,21 +153,27 @@ export function createInboundHandler(deps: BotDeps) {
     }
 
     // The model often says the QR is in the chat and never calls send_qr, so no image goes out.
-    if (QR_ASK.test(msg.text ?? "") && deps.requestQr) {
-      const status = sendQrStatus(turn);
+    const asked = msg.text ?? "";
+    if (QR_ASK.test(asked) && deps.requestQr) {
+      let status = sendQrStatus(turn);
+      // A previous "sent" can mean Meta accepted an image the phone never showed.
+      if (status === "sent" && QR_MISSING.test(asked)) status = "absent";
       if (status === "absent") {
         try {
           const result = await deps.requestQr({ restaurantId: restaurant.id, customerId });
-          if (result.status !== "sent") {
+          if (result.status === "sent") reply = QR_IMAGE_REPLY;
+          else {
             console.error(`[bot] el QR del cliente ${customerId} no salió: ${result.status}`);
-            if (claimsQrSent(reply)) reply = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+            reply = QR_FAILED_REPLY;
           }
         } catch (err) {
           console.error(`[bot] no se pudo mandar el QR al cliente ${customerId}`, err);
-          if (claimsQrSent(reply)) reply = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+          reply = QR_FAILED_REPLY;
         }
-      } else if (status === "failed" && claimsQrSent(reply)) {
-        reply = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+      } else if (status === "failed") {
+        reply = QR_FAILED_REPLY;
+      } else if (status === "sent") {
+        reply = QR_IMAGE_REPLY;
       }
     }
 
