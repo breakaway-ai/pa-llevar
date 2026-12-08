@@ -51,7 +51,7 @@ function setup(opts: { demoChargeCents?: number } = {}) {
   let wamid = 0;
   const wa = {
     sendText: vi.fn<OrdersDeps["wa"]["sendText"]>(async () => ({ waMessageId: `wamid.${++wamid}` })),
-    sendImage: vi.fn<OrdersDeps["wa"]["sendImage"]>(async () => ({ waMessageId: `wamid.${++wamid}` })),
+    sendImageBytes: vi.fn<OrdersDeps["wa"]["sendImageBytes"]>(async () => ({ waMessageId: `wamid.${++wamid}` })),
   };
   const service = createOrdersService({
     repo: store.repo,
@@ -273,10 +273,10 @@ describe("requestQr", () => {
     expect(s.pey.createQr).toHaveBeenCalledWith(expect.objectContaining({ amountCents: 37500, numRef: "1" }));
     const qrCharge = s.store.charges.find((c) => c.kind === "qr")!;
     expect(qrCharge).toMatchObject({ qrId: "QR2", status: "pending", amountCents: 37500 });
-    expect(s.wa.sendImage).toHaveBeenCalledWith(
+    expect(s.wa.sendImageBytes).toHaveBeenCalledWith(
       "PNID1",
       "5215512345678",
-      `https://storage.test/menus/qr/${qrCharge.id}.png`,
+      Buffer.from("aGVsbG8=", "base64"),
       expect.stringContaining("$375.00"),
     );
     expect(s.store.outbound.at(-1)).toMatchObject({ kind: "image" });
@@ -482,7 +482,7 @@ describe("final review fixes", () => {
     const s = setup({ demoChargeCents: 1 });
     await fullOrder(s);
     await s.requestQr(ids);
-    expect(s.wa.sendImage.mock.calls[0][3]).toContain("$0.01");
+    expect(s.wa.sendImageBytes.mock.calls[0][3]).toContain("$0.01");
     await s.markPaid(s.store.charges[0].id);
     expect(s.wa.sendText.mock.calls[0][2]).toBe(
       "✅ Pago recibido por $0.01 (cobro de demostración; tu pedido es de $375.00). Tu pedido #1 ya está en preparación.",

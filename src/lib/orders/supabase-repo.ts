@@ -3,7 +3,6 @@ import type { ChargeRow, OrderRow } from "@/lib/db/types";
 import type { Charge, Order, OrdersRepo } from "./repo";
 
 const UNIQUE_VIOLATION = "23505";
-const QR_BUCKET = "menus";
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`${what}: ${error.message}`);
@@ -258,13 +257,6 @@ export function supabaseOrdersRepo(): OrdersRepo {
         .limit(1);
       if (error) fail("No se pudieron leer los cobros del pedido", error);
       return data.length > 0;
-    },
-
-    async uploadQr(chargeId, png) {
-      const path = `qr/${chargeId}.png`;
-      const { error } = await db.storage.from(QR_BUCKET).upload(path, png, { contentType: "image/png", upsert: true });
-      if (error) fail("No se pudo subir el QR", error);
-      return db.storage.from(QR_BUCKET).getPublicUrl(path).data.publicUrl;
     },
 
     async saveOutbound(p) {

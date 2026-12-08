@@ -1,6 +1,6 @@
 import { env } from "@/lib/env";
 import { createPush, createQr, getTransaction } from "@/lib/pey/client";
-import { sendImageForRestaurant, sendTextForRestaurant } from "@/lib/whatsapp/send";
+import { sendImageBytesForRestaurant, sendTextForRestaurant } from "@/lib/whatsapp/send";
 import { createOrdersPanel, type OrdersPanel } from "./panel";
 import { createOrdersService, type OrdersService } from "./service";
 import { supabaseOrdersRepo } from "./supabase-repo";
@@ -12,7 +12,7 @@ export function orders(): OrdersService {
   service ??= createOrdersService({
     repo: supabaseOrdersRepo(),
     pey: { createPush, createQr, getTransaction },
-    wa: { sendText: sendTextForRestaurant, sendImage: sendImageForRestaurant },
+    wa: { sendText: sendTextForRestaurant, sendImageBytes: sendImageBytesForRestaurant },
     demoChargeCents: env.DEMO_CHARGE_CENTS,
   });
   return service;

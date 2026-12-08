@@ -59,6 +59,61 @@ export function sendImage(phoneNumberId: string, toWaId: string, imageUrl: strin
   );
 }
 
+/**
+ * Uploads the PNG to WhatsApp and sends it by media id.
+ * A link can be accepted and then never appear if Meta fails to download it later.
+ */
+export async function sendImageBytes(
+  phoneNumberId: string,
+  toWaId: string,
+  png: Buffer,
+  caption?: string,
+  token?: string,
+) {
+  const mediaId = await uploadMedia(phoneNumberId, png, "image/png", "codi-qr.png", token);
+  return sendMessage(
+    phoneNumberId,
+    toWaId,
+    { type: "image", image: { id: mediaId, ...(caption ? { caption } : {}) } },
+    token,
+  );
+}
+
+async function uploadMedia(
+  phoneNumberId: string,
+  bytes: Buffer,
+  mime: string,
+  filename: string,
+  token?: string,
+): Promise<string> {
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp");
+  form.set("type", mime);
+  form.set("file", new Blob([new Uint8Array(bytes)], { type: mime }), filename);
+  const res = await fetch(
+    `https://graph.facebook.com/${whatsAppGraphVersion()}/${encodeURIComponent(phoneNumberId)}/media`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token ?? requireWhatsAppToken()}` },
+      body: form,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  const json = (await res.json().catch(() => undefined)) as
+    | { id?: string; error?: { message?: string; code?: number } }
+    | undefined;
+  const mediaId = json?.id;
+  if (!res.ok || !mediaId) {
+    throw new WhatsAppError(
+      res.status,
+      typeof json?.error?.code === "number" ? json.error.code : null,
+      json?.error?.message ?? `WhatsApp no aceptó la imagen (${res.status})`,
+    );
+  }
+  return mediaId;
+}
+
 /** Checks Meta's `X-Hub-Signature-256: sha256=<hex>` header against the raw request body. */
 export function verifyMetaSignature(rawBody: string, signatureHeader: string | null): boolean {
   if (!signatureHeader?.startsWith("sha256=")) return false;

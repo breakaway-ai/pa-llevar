@@ -3,14 +3,14 @@ import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
 import { businessDay } from "@/lib/domain/time";
 import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
-import type { sendImage, sendText } from "@/lib/whatsapp/client";
+import type { sendImageBytes, sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
 import { validateTableLabel, type TableProblem } from "./table";
 
 export type OrdersDeps = {
   repo: OrdersRepo;
   pey: { createPush: typeof createPush; createQr: typeof createQr; getTransaction: typeof getTransaction };
-  wa: { sendText: typeof sendText; sendImage: typeof sendImage };
+  wa: { sendText: typeof sendText; sendImageBytes: typeof sendImageBytes };
   /** When set, every charge is for this amount instead of the order total (demo mode). */
   demoChargeCents?: number;
   now?: () => Date;
@@ -104,13 +104,13 @@ export function createOrdersService(deps: OrdersDeps) {
   async function notify(
     restaurant: Restaurant,
     customer: Customer,
-    message: { kind: "text"; body: string } | { kind: "image"; url: string; caption: string },
+    message: { kind: "text"; body: string } | { kind: "image"; png: Buffer; caption: string },
   ): Promise<void> {
     if (!restaurant.waPhoneNumberId) throw new Error(`El restaurante ${restaurant.id} no tiene número de WhatsApp`);
     const { waMessageId } =
       message.kind === "text"
         ? await wa.sendText(restaurant.waPhoneNumberId, customer.waId, message.body)
-        : await wa.sendImage(restaurant.waPhoneNumberId, customer.waId, message.url, message.caption);
+        : await wa.sendImageBytes(restaurant.waPhoneNumberId, customer.waId, message.png, message.caption);
     await repo.saveOutbound({
       restaurantId: restaurant.id,
       customerId: customer.id,
@@ -296,7 +296,8 @@ export function createOrdersService(deps: OrdersDeps) {
         ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
       });
       if (!qr.qrImageBase64) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó la imagen del QR");
-      const charge = await repo.createCharge({
+      const png = Buffer.from(qr.qrImageBase64, "base64");
+      await repo.createCharge({
         orderId: order.id,
         kind: "qr",
         transactionId: null,
@@ -305,10 +306,9 @@ export function createOrdersService(deps: OrdersDeps) {
         expiresAt: expiry(),
       });
       if (claimed) await reclaim(order.id);
-      const url = await repo.uploadQr(charge.id, Buffer.from(qr.qrImageBase64, "base64"));
       await notify(restaurant, customer, {
         kind: "image",
-        url,
+        png,
         caption: `Escanea este código con la app de tu banco (opción CoDi) para pagar ${amountText(amountCents, order)} de tu pedido #${order.number}. Vence en 6 minutos.`,
       });
     } catch (err) {
