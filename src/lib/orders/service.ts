@@ -259,7 +259,10 @@ export function createOrdersService(deps: OrdersDeps) {
       await reclaim(draft.id);
     } catch (err) {
       await repo.moveOrder(draft.id, ["awaiting_payment"], "draft");
-      if (err instanceof PeyError) return { status: "pey_error", type: err.type };
+      if (err instanceof PeyError) {
+        console.error(`[orders] cobro push del pedido ${draft.id} rechazado: ${err.status} ${err.type}: ${err.message}`);
+        return { status: "pey_error", type: err.type };
+      }
       throw err;
     }
     return { status: "charged", orderNumber: draft.number, chargedCents: amountCents };
@@ -312,7 +315,10 @@ export function createOrdersService(deps: OrdersDeps) {
       if (claimed && !(await repo.hasPendingCharge(order.id))) {
         await repo.moveOrder(order.id, ["awaiting_payment"], "draft");
       }
-      if (err instanceof PeyError) return { status: "pey_error", type: err.type };
+      if (err instanceof PeyError) {
+        console.error(`[orders] QR del pedido ${order.id} rechazado: ${err.status} ${err.type}: ${err.message}`);
+        return { status: "pey_error", type: err.type };
+      }
       throw err;
     }
     return { status: "sent", orderNumber: order.number };

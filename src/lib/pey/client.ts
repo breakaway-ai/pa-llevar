@@ -21,6 +21,22 @@ export class PeyError extends Error {
   }
 }
 
+/** Keeps a pey failure readable in Vercel without the API key or the full phone. */
+function logPeyFailure(method: string, path: string, status: number, type: string, message: string, body?: unknown) {
+  const sent =
+    body && typeof body === "object"
+      ? {
+          ...body,
+          phoneNumber:
+            "phoneNumber" in body && typeof body.phoneNumber === "string"
+              ? `***${body.phoneNumber.slice(-4)}`
+              : undefined,
+        }
+      : undefined;
+  const safe = message.replace(/Bearer\s+\S+/gi, "Bearer [redactado]").replace(/whsec_\S+/g, "whsec_[redactado]");
+  console.error(`[pey] ${method} ${path} falló ${status} ${type}: ${safe}`, sent ?? "");
+}
+
 async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
@@ -41,11 +57,10 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
   }
   if (!res.ok) {
     const error = (json as { error?: { type?: unknown; message?: unknown } } | undefined)?.error;
-    throw new PeyError(
-      res.status,
-      typeof error?.type === "string" ? error.type : "UNKNOWN",
-      typeof error?.message === "string" ? error.message : `pey respondió ${res.status}`,
-    );
+    const type = typeof error?.type === "string" ? error.type : "UNKNOWN";
+    const message = typeof error?.message === "string" ? error.message : `pey respondió ${res.status}`;
+    logPeyFailure(method, path, res.status, type, message, body);
+    throw new PeyError(res.status, type, message);
   }
   if (json === undefined) {
     throw new PeyError(res.status, "INVALID_RESPONSE", "pey devolvió una respuesta que no es JSON");
