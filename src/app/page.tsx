@@ -173,7 +173,7 @@ export default function Landing() {
     <main className="flex flex-1 flex-col">
       <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
       <LandingMotion>
-        <header className="sticky top-0 z-10 w-full border-b border-line bg-crema/95">
+        <header className="fixed inset-x-0 top-0 z-50 w-full border-b border-line bg-crema pt-[env(safe-area-inset-top)]">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-5 py-3 sm:gap-4 md:px-8">
             <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2 rounded-full sm:gap-2.5">
               <BrandMark size={40} />
@@ -192,6 +192,7 @@ export default function Landing() {
             </div>
           </div>
         </header>
+        <div aria-hidden className="h-[calc(4.25rem+1px+env(safe-area-inset-top))]" />
         <div aria-hidden className="serape w-full rounded-none" />
         <div data-papel>
           <PapelPicado />
@@ -257,8 +258,19 @@ export default function Landing() {
                 El bot atiende a cualquier hora. Tú decides cuándo publicar el menú y cuándo pausarlo.
               </SectionHead>
               <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-                <div className="lg:col-span-5">
+                <div className="relative pb-28 lg:col-span-5 lg:pb-16">
                   <ChatCard />
+                  <div className="pointer-events-none absolute right-0 -bottom-8 z-10 w-28 sm:-bottom-4 sm:w-36 lg:w-44">
+                    <CastLoop
+                      webp="/landing/cliente.webp"
+                      png="/landing/cliente.png"
+                      webpWidth={266}
+                      webpHeight={500}
+                      pngWidth={520}
+                      pngHeight={833}
+                      className="origin-bottom drop-shadow-md"
+                    />
+                  </div>
                 </div>
                 <ol className="flex flex-col lg:col-span-7 lg:pt-4">
                   {STEPS.map((step, i) => (
@@ -490,25 +502,66 @@ const MENU_HOY = [
   { name: "Agua de jamaica", price: "$25" },
 ];
 
-/** Pizarrón y comanda del hero. Ilustran; no son un menú ni un pedido reales. */
+/** Loop con transparencia. La foto quieta queda para quien pide menos movimiento. */
+function CastLoop({
+  webp,
+  png,
+  webpWidth,
+  webpHeight,
+  pngWidth,
+  pngHeight,
+  className = "",
+}: {
+  webp: string;
+  png: string;
+  webpWidth: number;
+  webpHeight: number;
+  pngWidth: number;
+  pngHeight: number;
+  className?: string;
+}) {
+  return (
+    <>
+      <img src={webp} alt="" width={webpWidth} height={webpHeight} className={`cast-loop w-full ${className}`} />
+      <img src={png} alt="" width={pngWidth} height={pngHeight} className={`cast-still w-full ${className}`} />
+    </>
+  );
+}
+
+/** Pizarrón y comanda del hero. La cocinera se recarga en el ticket y saluda. */
 function HeroStill() {
   return (
     <div className="relative mx-auto w-full max-w-md pt-2">
-      <div aria-hidden className="relative z-0 mx-8 -rotate-2 rounded-md bg-barro p-1.5 shadow-card sm:mx-12">
-        <div className="rounded-sm bg-cacao px-4 pt-3 pb-14 text-maiz">
-          <p className="font-display text-lg font-semibold">Menú de hoy</p>
-          <ul className="mt-2 flex flex-col gap-1 font-display">
-            {MENU_HOY.map((dish) => (
-              <li key={dish.name} className="flex items-baseline justify-between gap-3">
-                <span>{dish.name}</span>
-                <span className="tabular-nums">{dish.price}</span>
-              </li>
-            ))}
-          </ul>
+      <div className="relative">
+        <div aria-hidden className="relative z-0 mx-8 -rotate-2 rounded-md bg-barro p-1.5 shadow-card sm:mx-12">
+          <div className="rounded-sm bg-cacao px-4 pt-3 pb-14 text-maiz">
+            <p className="font-display text-lg font-semibold">Menú de hoy</p>
+            <ul className="mt-2 flex flex-col gap-1 font-display">
+              {MENU_HOY.map((dish) => (
+                <li key={dish.name} className="flex items-baseline justify-between gap-3">
+                  <span>{dish.name}</span>
+                  <span className="tabular-nums">{dish.price}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-      </div>
-      <div className="relative z-10 -mt-6">
-        <KitchenCard />
+        <div className="relative z-10 -mt-6">
+          {/* El brazo queda a un 75% de la imagen: ese punto se apoya en el borde del ticket. */}
+          <div className="pointer-events-none absolute right-0 bottom-full z-0 w-28 translate-y-[22%] sm:w-36">
+            <CastLoop
+              webp="/landing/cocinera.webp"
+              png="/landing/cocinera.png"
+              webpWidth={310}
+              webpHeight={505}
+              pngWidth={520}
+              pngHeight={898}
+            />
+          </div>
+          <div className="relative z-10">
+            <KitchenCard />
+          </div>
+        </div>
       </div>
     </div>
   );
