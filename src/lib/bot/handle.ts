@@ -16,7 +16,10 @@ export type BotRepo = {
   /** Restaurant and customer of a stored inbound message. Null when the number is not a restaurant. */
   resolve(
     msg: InboundMessage,
-  ): Promise<{ restaurant: { id: string; name: string; waPhoneNumberId: string }; customerId: string } | null>;
+  ): Promise<{
+    restaurant: { id: string; name: string; waPhoneNumberId: string; tableCount?: number | null };
+    customerId: string;
+  } | null>;
   /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
   countRecentInbound(customerId: string, since: Date, exceptWaMessageId: string): Promise<number>;
   /** Whether no newer message from the customer has been stored after this one. */
@@ -111,7 +114,7 @@ export function createInboundHandler(deps: BotDeps) {
       // too. The model must be handed a conversation that ends with the customer.
       while (history.at(-1)?.role === "assistant") history.pop();
       ({ reply, messages: turn } = await deps.runAgent({
-        restaurant: { id: restaurant.id, name: restaurant.name },
+        restaurant: { id: restaurant.id, name: restaurant.name, tableCount: restaurant.tableCount ?? null },
         customerId,
         menu,
         history,

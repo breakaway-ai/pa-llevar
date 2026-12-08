@@ -1,7 +1,7 @@
 import { requireRestaurant } from "@/lib/auth";
 import { IconCamera } from "@/components/icons";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { businessDay } from "@/lib/domain/time";
+import { isPublishedToday } from "@/lib/domain/time";
 import { menuPanel } from "@/lib/menu";
 import { MenuEditor } from "./menu-editor";
 import { PhotoUpload } from "./photo-upload";
@@ -17,7 +17,7 @@ const STATUS_BADGE = {
 export default async function MenuPage() {
   const { restaurant } = await requireRestaurant();
   const editable = await menuPanel().editableMenu(restaurant.id);
-  const liveToday = editable?.menu.status === "published" && editable.menu.businessDay === businessDay();
+  const liveToday = editable ? isPublishedToday(editable.menu.status, editable.menu.businessDay) : false;
   const status = editable?.menu.status === "published" ? (liveToday ? "live" : "old") : "draft";
   const badge = editable ? STATUS_BADGE[status] : null;
 

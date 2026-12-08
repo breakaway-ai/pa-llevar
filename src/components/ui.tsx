@@ -52,6 +52,47 @@ export function SiteFooter({ showPrivacy = true }: { showPrivacy?: boolean }) {
   );
 }
 
+/** Anterior / Siguiente for a server-rendered list. Hidden when everything fits on one page. */
+export function Pager({
+  page,
+  pages,
+  href,
+}: {
+  page: number;
+  pages: number;
+  href: (page: number) => string;
+}) {
+  if (pages <= 1) return null;
+  const prev = page > 1;
+  const next = page < pages;
+  const idle = "btn btn-secondary pointer-events-none opacity-50";
+  return (
+    <nav aria-label="Páginas" className="flex items-center justify-between gap-3">
+      {prev ? (
+        <Link href={href(page - 1)} rel="prev" className="btn btn-secondary">
+          Anterior
+        </Link>
+      ) : (
+        <span className={idle} aria-disabled="true">
+          Anterior
+        </span>
+      )}
+      <p className="text-center text-sm font-bold text-cacao-suave tabular-nums">
+        Página {page} de {pages}
+      </p>
+      {next ? (
+        <Link href={href(page + 1)} rel="next" className="btn btn-secondary">
+          Siguiente
+        </Link>
+      ) : (
+        <span className={idle} aria-disabled="true">
+          Siguiente
+        </span>
+      )}
+    </nav>
+  );
+}
+
 export function PageHeader({ title, lede, badge }: { title: string; lede?: string; badge?: ReactNode }) {
   return (
     <header className="flex flex-col gap-1.5">

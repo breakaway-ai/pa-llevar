@@ -5,6 +5,7 @@ import { businessDay } from "@/lib/domain/time";
 import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
 import type { sendImage, sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
+import { validateTableLabel, type TableProblem } from "./table";
 
 export type OrdersDeps = {
   repo: OrdersRepo;
@@ -23,9 +24,13 @@ export type DraftResult =
   | {
       ok: true;
       orderId: string;
-      lines: { name: string; qty: number; subtotalCents: number }[];
+      lines: { name: string; qty: number; subtotalCents: number; notes: string | null }[];
       totalCents: number;
       missing: ("service" | "table")[];
+      /** Set when the table the customer gave is not one of the fonda's tables. */
+      tableError?: TableProblem;
+      /** How many tables the fonda has, or null when the owner has not set it. */
+      tableCount: number | null;
     }
   | { ok: false; errors: { dishId: string; reason: "not_on_menu" | "sold_out" | "bad_qty" }[] };
 
@@ -46,6 +51,31 @@ export type QrResult =
   | { status: "pey_error"; type: string };
 
 const MAX_QTY = 50;
+const NOTE_MAX = 200;
+
+function cleanNote(notes: string | undefined): string | null {
+  const text = notes?.replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  return text.slice(0, NOTE_MAX);
+}
+
+/**
+ * Mesa keeps the previous table when this call does not send a new one.
+ * An invalid number is not stored, so a later confirm cannot charge the wrong table.
+ */
+function resolveTable(
+  service: ServiceKind | null,
+  requested: string | undefined,
+  previous: string | null,
+  tableCount: number | null | undefined,
+): { label: string | null; problem?: TableProblem } {
+  if (service !== "mesa") return { label: null };
+  const raw = requested === undefined || requested.trim() === "" ? previous : requested;
+  if (!raw?.trim()) return { label: null };
+  const check = validateTableLabel(raw, tableCount);
+  if (!check.ok) return { label: null, problem: check.problem };
+  return { label: check.label };
+}
 
 /** How long past its expiry a charge is kept open when pey cannot say whether it was paid. */
 const LOOKUP_GRACE_MS = 60 * 60 * 1000;
@@ -98,7 +128,11 @@ export function createOrdersService(deps: OrdersDeps) {
   async function setDraft(
     p: Ids & { items: DraftItem[]; service?: ServiceKind; tableLabel?: string },
   ): Promise<DraftResult> {
-    const menu = await repo.currentMenu(p.restaurantId, businessDay(now()));
+    const [menu, restaurant] = await Promise.all([
+      repo.currentMenu(p.restaurantId, businessDay(now())),
+      repo.getRestaurant(p.restaurantId),
+    ]);
+    if (!restaurant) throw new Error(`Restaurante ${p.restaurantId} no existe`);
     const dishes = new Map((menu?.dishes ?? []).map((d) => [d.id, d]));
 
     const errors: Extract<DraftResult, { ok: false }>["errors"] = [];
@@ -115,7 +149,7 @@ export function createOrdersService(deps: OrdersDeps) {
           name: dish.name,
           unitPriceCents: dish.priceCents,
           qty: item.qty,
-          notes: item.notes?.trim() || null,
+          notes: cleanNote(item.notes),
         });
       }
     }
@@ -126,16 +160,23 @@ export function createOrdersService(deps: OrdersDeps) {
       (await repo.createDraft({ restaurantId: p.restaurantId, customerId: p.customerId, menuId: menu.menuId }));
 
     const service = p.service ?? draft.service;
-    const tableLabel = service === "mesa" ? (p.tableLabel?.trim() || draft.tableLabel) : null;
+    const table = resolveTable(service, p.tableLabel, draft.tableLabel, restaurant.tableCount);
     const totalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.qty, 0);
-    await repo.saveDraft(draft.id, { menuId: menu.menuId, service, tableLabel, totalCents, lines });
+    await repo.saveDraft(draft.id, { menuId: menu.menuId, service, tableLabel: table.label, totalCents, lines });
 
     return {
       ok: true,
       orderId: draft.id,
-      lines: lines.map((l) => ({ name: l.name, qty: l.qty, subtotalCents: l.unitPriceCents * l.qty })),
+      lines: lines.map((l) => ({
+        name: l.name,
+        qty: l.qty,
+        subtotalCents: l.unitPriceCents * l.qty,
+        notes: l.notes,
+      })),
       totalCents,
-      missing: missingFor(service, tableLabel),
+      missing: missingFor(service, table.label),
+      ...(table.problem ? { tableError: table.problem } : {}),
+      tableCount: restaurant.tableCount ?? null,
     };
   }
 
@@ -301,9 +342,14 @@ export function createOrdersService(deps: OrdersDeps) {
     if (!order) return;
     try {
       const { restaurant, customer } = await parties(order);
+      const lines = await repo.getLines(order.id);
+      const noted = lines.filter((line) => line.notes);
+      const noteText = noted.length
+        ? ` Indicaciones: ${noted.map((line) => `${line.qty} ${line.name}: ${line.notes}`).join("; ")}.`
+        : "";
       await notify(restaurant, customer, {
         kind: "text",
-        body: `✅ Pago recibido por ${amountText(charge.amountCents, order)}. Tu pedido #${order.number} ya está en preparación.`,
+        body: `✅ Pago recibido por ${amountText(charge.amountCents, order)}. Tu pedido #${order.number} ya está en preparación.${noteText}`,
       });
     } catch (err) {
       // The payment is already recorded; a failed confirmation must not make pey retry.

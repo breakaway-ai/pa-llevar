@@ -1,22 +1,24 @@
 import Link from "next/link";
 import { requireRestaurant } from "@/lib/auth";
 import { IconPeople } from "@/components/icons";
-import { Avatar, EmptyState, PageHeader } from "@/components/ui";
+import { Avatar, EmptyState, PageHeader, Pager } from "@/components/ui";
 import { formatMXN } from "@/lib/domain/money";
-import { customerStats } from "@/lib/sales/queries";
+import { parsePage } from "@/lib/panel/page";
+import { customerStatsPage } from "@/lib/sales/queries";
 
 export const metadata = { title: "Clientes · Pa' llevar" };
 
-export default async function CustomersPage() {
+export default async function CustomersPage({ searchParams }: PageProps<"/clientes">) {
   const { restaurant } = await requireRestaurant();
-  const customers = await customerStats(restaurant.id);
+  const { pagina } = await searchParams;
+  const customers = await customerStatsPage(restaurant.id, parsePage(pagina));
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Clientes"
         lede="Quien te escribe queda guardado, con lo que ha pedido y cuánto ha gastado."
       />
-      {customers.length === 0 ? (
+      {customers.total === 0 ? (
         <EmptyState
           title="Todavía no hay clientes"
           icon={<IconPeople className="size-7" />}
@@ -27,7 +29,7 @@ export default async function CustomersPage() {
         </EmptyState>
       ) : (
         <ul className="card max-w-3xl divide-y divide-line overflow-hidden">
-          {customers.map((c) => (
+          {customers.items.map((c) => (
             <li key={c.id}>
               <Link href={`/clientes/${c.id}`} className="tap flex min-h-18 items-center gap-3 px-4 py-3">
                 <Avatar name={c.name} />
@@ -48,6 +50,13 @@ export default async function CustomersPage() {
           ))}
         </ul>
       )}
+      <div className="max-w-3xl">
+        <Pager
+          page={customers.page}
+          pages={customers.pages}
+          href={(page) => (page <= 1 ? "/clientes" : `/clientes?pagina=${page}`)}
+        />
+      </div>
     </div>
   );
 }

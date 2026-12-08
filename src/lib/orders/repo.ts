@@ -8,6 +8,8 @@ export type Restaurant = {
   /** Send a thank-you when an order is delivered. */
   thankOnDelivery?: boolean;
   googleReviewUrl?: string | null;
+  /** Tables in the fonda. Null until the owner sets it; then mesa orders must be 1..count. */
+  tableCount?: number | null;
 };
 
 export type Customer = { id: string; waId: string; phone10: string | null };

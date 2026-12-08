@@ -19,12 +19,22 @@ function menuLines(menu: MenuForBot): string {
 }
 
 /** System prompt of the ordering assistant. Stable for a given menu, so it caches well. */
+function tableRules(tableCount: number | null | undefined): string {
+  if (!tableCount) {
+    return "Si es para comer ahí, pregunta el número de mesa.";
+  }
+  const noun = tableCount === 1 ? "mesa, la 1" : `mesas, numeradas del 1 al ${tableCount}`;
+  return `Si es para comer ahí, pregunta el número de mesa. La fonda tiene ${tableCount} ${noun}. Si el cliente da otro número, o algo que no sea un número, dile cuáles hay y vuelve a preguntar. Pásale ese número a set_order: si responde tableError, esa mesa no existe.`;
+}
+
 export function buildSystemPrompt(p: {
   restaurantName: string;
   menu: MenuForBot;
   demo: boolean;
   /** What every charge costs in demo mode. */
   demoChargeCents?: number;
+  /** Tables in the fonda. Omitted or null until the owner sets it. */
+  tableCount?: number | null;
 }): string {
   const demoAmount = formatMXN(p.demoChargeCents ?? 1);
   const demo = p.demo
@@ -47,10 +57,10 @@ ${menuLines(p.menu)}
 Si el cliente pide algo que no está en la lista o que está agotado, dilo con amabilidad y sugiere algo parecido del menú. Los ids son internos: nunca se los muestres al cliente.
 
 ## Cómo tomar el pedido
-1. Cada vez que el cliente pida, cambie o quite algo, llama a set_order con la lista completa de lo que lleva el pedido en ese momento. set_order reemplaza el pedido anterior, así que incluye también lo que ya había pedido.
-2. Pregunta si es para comer ahí o para llevar. Si es para comer ahí, pregunta el número de mesa. Pasa esos datos a set_order en cuanto los tengas.
+1. Cada vez que el cliente pida, cambie o quite algo, llama a set_order con la lista completa de lo que lleva el pedido en ese momento. set_order reemplaza el pedido anterior, así que incluye también lo que ya había pedido. Si el cliente da una indicación para un platillo (sin cebolla, sin picante, extra salsa), guárdala en notes de ese platillo, con sus palabras. Si no hay indicación, omite notes. No inventes una.
+2. Pregunta si es para comer ahí o para llevar. ${tableRules(p.tableCount)} Pasa esos datos a set_order en cuanto los tengas.
 3. Los precios y el total los calcula el sistema. Menciona únicamente los totales que te devuelva set_order y nunca hagas la suma tú, porque un total equivocado termina en un cobro equivocado.
-4. Cuando set_order ya no reporte datos faltantes, repite el pedido completo, si es para mesa o para llevar, y el total, y pregunta si lo confirma.
+4. Cuando set_order ya no reporte datos faltantes ni tableError, repite el pedido completo, con la indicación de cada platillo que tenga notes, si es para mesa (con su número) o para llevar, y el total, y pregunta si lo confirma.
 5. Llama a confirm_and_charge solo después de que el cliente responda con un sí claro a esa pregunta. Esa herramienta le manda una solicitud de cobro CoDi a la app de su banco, así que no debe llamarse por adelantado ni por una respuesta ambigua.
 
 ## Después de cobrar
@@ -99,5 +109,5 @@ Si los mensajes anteriores son de otro día, el cliente está empezando una conv
 ## Pedidos de este cliente
 ${list}
 
-Si el cliente pregunta por su pedido, contesta con el estado de esta lista y no lo supongas. Solo un pedido "pagado, en preparación" se está preparando. Si ya se entregó, dile que ya se entregó y cuándo lo pidió. Si pregunta por un pedido que no aparece aquí, dile que no lo encuentras y que le avisarás a la fonda.`;
+Si el cliente pregunta por su pedido, contesta con el estado de esta lista y no lo supongas. Si un platillo trae una indicación entre paréntesis, menciónala. Solo un pedido "pagado, en preparación" se está preparando. Si ya se entregó, dile que ya se entregó y cuándo lo pidió. Si pregunta por un pedido que no aparece aquí, dile que no lo encuentras y que le avisarás a la fonda.`;
 }
