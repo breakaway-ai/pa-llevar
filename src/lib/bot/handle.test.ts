@@ -197,7 +197,9 @@ describe("handleInbound", () => {
     });
     await s.handle(msg({ text: "me mandas mejor qr porfa" }));
     expect(requestQr).toHaveBeenCalledWith({ restaurantId: "rest-1", customerId: "cust-1" });
-    expect(s.sent.at(-1)?.body).toContain("te mandé el código QR");
+    expect(s.sent.at(-1)?.body).toBe(
+      "Ahí va la imagen del código QR. Ábrela y escanéala con la app de tu banco, opción CoDi.",
+    );
   });
 
   it("does not send a second QR when the model already got one out", async () => {
@@ -218,6 +220,33 @@ describe("handleInbound", () => {
     s.deps.runAgent.mockResolvedValueOnce({ reply: "Listo, ahí va el QR.", messages: [sent] });
     await s.handle(msg({ text: "mandame el qr" }));
     expect(requestQr).not.toHaveBeenCalled();
+    expect(s.sent.at(-1)?.body).toBe(
+      "Ahí va la imagen del código QR. Ábrela y escanéala con la app de tu banco, opción CoDi.",
+    );
+  });
+
+  it("sends another QR when the customer says the image never arrived", async () => {
+    const requestQr = vi.fn(async () => ({ status: "sent", orderNumber: 54 }));
+    const s = setup({ recentInbound: 1 });
+    s.deps.requestQr = requestQr;
+    const sent: ModelMessage = {
+      role: "tool",
+      content: [
+        {
+          type: "tool-result",
+          toolCallId: "tu_send_qr",
+          toolName: "send_qr",
+          output: { type: "json", value: { status: "sent", orderNumber: 54 } },
+        },
+      ],
+    };
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "El sistema indica que se envió, revisa si WhatsApp descargó la imagen.",
+      messages: [sent],
+    });
+    await s.handle(msg({ text: "no hay qr" }));
+    expect(requestQr).toHaveBeenCalledOnce();
+    expect(s.sent.at(-1)?.body).toContain("Ahí va la imagen del código QR");
   });
 
   it("does not pretend the QR went out when the send failed", async () => {
