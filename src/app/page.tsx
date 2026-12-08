@@ -253,26 +253,15 @@ export default function Landing() {
               </ul>
             </section>
 
-            <section aria-labelledby="como" className="flex flex-col gap-10">
+            <section aria-labelledby="como" className="relative flex flex-col gap-10 pb-48 lg:pb-2">
               <SectionHead id="como" kicker="En el pizarrón" title="Del pizarrón al pedido pagado, sin soltar el comal">
                 El bot atiende a cualquier hora. Tú decides cuándo publicar el menú y cuándo pausarlo.
               </SectionHead>
               <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-                <div className="relative pb-28 lg:col-span-5 lg:pb-16">
+                <div className="lg:col-span-5">
                   <ChatCard />
-                  <div className="pointer-events-none absolute right-0 -bottom-8 z-10 w-28 sm:-bottom-4 sm:w-36 lg:w-44">
-                    <CastLoop
-                      webp="/landing/cliente.webp"
-                      png="/landing/cliente.png"
-                      webpWidth={266}
-                      webpHeight={500}
-                      pngWidth={520}
-                      pngHeight={833}
-                      className="origin-bottom drop-shadow-md"
-                    />
-                  </div>
                 </div>
-                <ol className="flex flex-col lg:col-span-7 lg:pt-4">
+                <ol className="flex flex-col lg:col-span-7 lg:pt-4 lg:pr-48">
                   {STEPS.map((step, i) => (
                     <li
                       data-step
@@ -302,6 +291,17 @@ export default function Landing() {
                     </li>
                   ))}
                 </ol>
+              </div>
+              <div className="pointer-events-none absolute right-0 bottom-0 z-10 w-24 sm:w-28 lg:w-44">
+                <CastLoop
+                  webp="/landing/cliente.webp"
+                  png="/landing/cliente.png"
+                  webpWidth={266}
+                  webpHeight={500}
+                  pngWidth={520}
+                  pngHeight={833}
+                  className="origin-bottom drop-shadow-md"
+                />
               </div>
             </section>
 
@@ -533,10 +533,10 @@ function HeroStill() {
   return (
     <div className="relative mx-auto w-full max-w-md pt-2">
       <div className="relative">
-        <div aria-hidden className="relative z-0 mx-8 -rotate-2 rounded-md bg-barro p-1.5 shadow-card sm:mx-12">
-          <div className="rounded-sm bg-cacao px-4 pt-3 pb-14 text-maiz">
+        <div aria-hidden className="relative z-0 mr-auto ml-0 w-[calc(100%-6.5rem)] -rotate-2 rounded-md bg-barro p-1.5 shadow-card sm:ml-1 sm:w-[58%]">
+          <div className="rounded-sm bg-cacao px-3 pt-3 pb-14 text-maiz sm:px-4">
             <p className="font-display text-lg font-semibold">Menú de hoy</p>
-            <ul className="mt-2 flex flex-col gap-1 font-display">
+            <ul className="mt-2 flex flex-col gap-1 font-display text-sm sm:text-base">
               {MENU_HOY.map((dish) => (
                 <li key={dish.name} className="flex items-baseline justify-between gap-3">
                   <span>{dish.name}</span>
@@ -547,8 +547,8 @@ function HeroStill() {
           </div>
         </div>
         <div className="relative z-10 -mt-6">
-          {/* El brazo queda a un 75% de la imagen: ese punto se apoya en el borde del ticket. */}
-          <div className="pointer-events-none absolute right-0 bottom-full z-0 w-28 translate-y-[22%] sm:w-36">
+          {/* Espejo: saluda con la otra mano, a la derecha del pizarrón. */}
+          <div className="pointer-events-none absolute right-0 bottom-full z-0 w-24 origin-bottom translate-y-[14%] scale-x-[-1] sm:w-36">
             <CastLoop
               webp="/landing/cocinera.webp"
               png="/landing/cocinera.png"
