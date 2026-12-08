@@ -1,3 +1,4 @@
+import type { ModelMessage } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
 import type { MenuForBot } from "./agent";
@@ -183,5 +184,50 @@ describe("handleInbound", () => {
       { role: "user", text: "Hola" },
       { role: "user", text: "Quiero una torta" },
     ]);
+  });
+
+  it("sends the QR when the customer asks and the model only claims it did", async () => {
+    const requestQr = vi.fn(async () => ({ status: "sent" }));
+    const s = setup({ recentInbound: 1 });
+    s.deps.requestQr = requestQr;
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "Listo, te mandé el código QR de CoDi aquí en el chat para que pagues tu horchata.",
+      messages: [],
+    });
+    await s.handle(msg({ text: "me mandas mejor qr porfa" }));
+    expect(requestQr).toHaveBeenCalledWith({ restaurantId: "rest-1", customerId: "cust-1" });
+    expect(s.sent.at(-1)?.body).toContain("te mandé el código QR");
+  });
+
+  it("does not send a second QR when the model already got one out", async () => {
+    const requestQr = vi.fn(async () => ({ status: "sent" }));
+    const s = setup({ recentInbound: 1 });
+    s.deps.requestQr = requestQr;
+    const sent: ModelMessage = {
+      role: "tool",
+      content: [
+        {
+          type: "tool-result",
+          toolCallId: "tu_send_qr",
+          toolName: "send_qr",
+          output: { type: "json", value: { status: "sent", orderNumber: 53 } },
+        },
+      ],
+    };
+    s.deps.runAgent.mockResolvedValueOnce({ reply: "Listo, ahí va el QR.", messages: [sent] });
+    await s.handle(msg({ text: "mandame el qr" }));
+    expect(requestQr).not.toHaveBeenCalled();
+  });
+
+  it("does not pretend the QR went out when the send failed", async () => {
+    const requestQr = vi.fn(async () => ({ status: "send_error" }));
+    const s = setup({ recentInbound: 1 });
+    s.deps.requestQr = requestQr;
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "Listo, te mandé el código QR aquí en el chat.",
+      messages: [],
+    });
+    await s.handle(msg({ text: "mejor el qr" }));
+    expect(s.sent.at(-1)?.body).toBe("No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.");
   });
 });

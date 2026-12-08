@@ -3,7 +3,7 @@ import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
 import { businessDay } from "@/lib/domain/time";
 import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
-import type { sendImageBytes, sendText } from "@/lib/whatsapp/client";
+import { WhatsAppError, type sendImageBytes, type sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
 import { validateTableLabel, type TableProblem } from "./table";
 
@@ -48,7 +48,20 @@ export type QrResult =
   | { status: "sent"; orderNumber: number }
   | { status: "no_order" }
   | { status: "stale" }
-  | { status: "pey_error"; type: string };
+  | { status: "pey_error"; type: string }
+  /** pey devolvió el cobro, pero WhatsApp no aceptó la imagen. */
+  | { status: "send_error" };
+
+const PNG_SIGNATURE = "89504e470d0a1a0a";
+
+/** pey a veces manda el PNG con un prefijo data-url o con saltos de línea. Si no es un PNG, WhatsApp lo acepta y no lo muestra. */
+function qrPng(raw: string): Buffer | null {
+  const cleaned = raw.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "").replace(/\s/g, "");
+  if (!cleaned) return null;
+  const png = Buffer.from(cleaned, "base64");
+  if (png.subarray(0, 8).toString("hex") !== PNG_SIGNATURE) return null;
+  return png;
+}
 
 const MAX_QTY = 50;
 const NOTE_MAX = 200;
@@ -295,8 +308,8 @@ export function createOrdersService(deps: OrdersDeps) {
         metadata: { orderId: order.id, restaurantId: restaurant.id },
         ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
       });
-      if (!qr.qrImageBase64) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó la imagen del QR");
-      const png = Buffer.from(qr.qrImageBase64, "base64");
+      const png = qr.qrImageBase64 ? qrPng(qr.qrImageBase64) : null;
+      if (!png) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó un PNG del QR");
       await repo.createCharge({
         orderId: order.id,
         kind: "qr",
@@ -318,6 +331,12 @@ export function createOrdersService(deps: OrdersDeps) {
       if (err instanceof PeyError) {
         console.error(`[orders] QR del pedido ${order.id} rechazado: ${err.status} ${err.type}: ${err.message}`);
         return { status: "pey_error", type: err.type };
+      }
+      if (err instanceof WhatsAppError) {
+        console.error(
+          `[orders] WhatsApp rechazó la imagen del QR del pedido ${order.id}: ${err.status} ${err.code ?? "-"}: ${err.message}`,
+        );
+        return { status: "send_error" };
       }
       throw err;
     }

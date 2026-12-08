@@ -11,6 +11,28 @@ const HISTORY_LIMIT = 20;
 const ORDERS_LIMIT = 5;
 /** A customer silent for this long is starting a new conversation and gets the menu image. */
 const NEW_CONVERSATION_MS = 6 * 60 * 60 * 1000;
+const QR_ASK = /\bqr\b|c[oó]digo\s+qr/i;
+
+/** Whether this turn already got an image out. The model often says it sent the QR without calling the tool. */
+function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" | "absent" {
+  if (!messages) return "absent";
+  let saw = false;
+  for (const message of messages) {
+    if (message.role !== "tool" || !Array.isArray(message.content)) continue;
+    for (const part of message.content) {
+      if (part.type !== "tool-result" || part.toolName !== "send_qr") continue;
+      saw = true;
+      const output = part.output as { status?: string; value?: { status?: string } };
+      const status = output?.value?.status ?? output?.status;
+      if (status === "sent") return "sent";
+    }
+  }
+  return saw ? "failed" : "absent";
+}
+
+function claimsQrSent(reply: string): boolean {
+  return /mand[eé]|envi[eé]|aqu[ií] en el chat/i.test(reply) && !/no pude|no se pudo|problema/i.test(reply);
+}
 
 export type BotRepo = {
   /** Restaurant and customer of a stored inbound message. Null when the number is not a restaurant. */
@@ -48,6 +70,8 @@ export type BotDeps = {
   reconcileExpired: (restaurantId: string) => Promise<number>;
   runAgent: (ctx: AgentContext) => Promise<AgentReply>;
   wa: { sendText: typeof sendText; sendImage: typeof sendImage };
+  /** Used when the customer asks for a QR and the model answers without calling send_qr. */
+  requestQr?: (p: { restaurantId: string; customerId: string }) => Promise<{ status: string }>;
   demo: boolean;
   demoChargeCents?: number;
   now?: () => Date;
@@ -127,6 +151,26 @@ export function createInboundHandler(deps: BotDeps) {
       console.error(`[bot] el agente falló con el mensaje ${msg.waMessageId}`, err);
       reply = ERROR_REPLY;
     }
+
+    // The model often says the QR is in the chat and never calls send_qr, so no image goes out.
+    if (QR_ASK.test(msg.text ?? "") && deps.requestQr) {
+      const status = sendQrStatus(turn);
+      if (status === "absent") {
+        try {
+          const result = await deps.requestQr({ restaurantId: restaurant.id, customerId });
+          if (result.status !== "sent") {
+            console.error(`[bot] el QR del cliente ${customerId} no salió: ${result.status}`);
+            if (claimsQrSent(reply)) reply = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+          }
+        } catch (err) {
+          console.error(`[bot] no se pudo mandar el QR al cliente ${customerId}`, err);
+          if (claimsQrSent(reply)) reply = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+        }
+      } else if (status === "failed" && claimsQrSent(reply)) {
+        reply = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+      }
+    }
+
     await say(reply, turn);
   };
 }
