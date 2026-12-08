@@ -5,6 +5,7 @@ import { requireRestaurant } from "@/lib/auth";
 import { IconChat, IconReceipt } from "@/components/icons";
 import { BackLink, EmptyState, PhoneLink } from "@/components/ui";
 import { formatChatDay, formatTime } from "@/lib/domain/time";
+import { parseInstant } from "@/lib/panel/page";
 import { conversationPause, getCustomer, isUuid, thread } from "@/lib/panel/queries";
 import { LiveRefresh } from "../../live-refresh";
 import { Composer } from "./composer";
@@ -13,16 +14,22 @@ import { ScrollToEnd } from "./scroll-to-end";
 
 export const metadata = { title: "Chat · Pa' llevar" };
 
-export default async function ThreadPage({ params }: PageProps<"/conversaciones/[customerId]">) {
+export default async function ThreadPage({
+  params,
+  searchParams,
+}: PageProps<"/conversaciones/[customerId]">) {
   const { customerId } = await params;
+  const { antes } = await searchParams;
+  const before = parseInstant(antes);
   const { restaurant } = await requireRestaurant();
   if (!isUuid(customerId)) notFound();
   const customer = await getCustomer(restaurant.id, customerId);
   if (!customer) notFound();
-  const [messages, pause] = await Promise.all([
-    thread(restaurant.id, customerId),
+  const [threadPage, pause] = await Promise.all([
+    thread(restaurant.id, customerId, { before }),
     conversationPause(restaurant.id, customerId),
   ]);
+  const { messages, hasOlder } = threadPage;
   const paused = pause?.paused ?? false;
   const now = new Date();
   const showPhone = Boolean(customer.phone && customer.phone !== customer.name);
@@ -73,6 +80,24 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
           </EmptyState>
         ) : (
           <ol className="flex flex-col gap-2.5">
+            {hasOlder && messages[0] ? (
+              <li className="mb-1 self-center">
+                <Link
+                  href={`/conversaciones/${customer.id}?antes=${encodeURIComponent(messages[0].createdAt)}`}
+                  className="btn btn-secondary"
+                >
+                  Mensajes anteriores
+                </Link>
+              </li>
+            ) : null}
+            {before ? (
+              <li className="mb-1 self-center text-center">
+                <p className="text-sm font-semibold text-cacao-suave">Estás viendo mensajes anteriores.</p>
+                <Link href={`/conversaciones/${customer.id}`} className="text-link inline-flex min-h-11 items-center text-sm">
+                  Ver lo más reciente
+                </Link>
+              </li>
+            ) : null}
             {messages.map((m, i) => {
               const day = formatChatDay(m.createdAt, now);
               const newDay = i === 0 || formatChatDay(messages[i - 1].createdAt, now) !== day;
@@ -108,7 +133,7 @@ export default async function ThreadPage({ params }: PageProps<"/conversaciones/
             })}
           </ol>
         )}
-        <ScrollToEnd count={messages.length} />
+        <ScrollToEnd count={messages.length} edge={before ? "start" : "end"} />
       </div>
       <Composer customerId={customer.id} />
     </div>

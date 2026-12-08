@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BrandMark, Wordmark } from "@/components/brand";
 import { IconBack, IconCamera, IconChat, IconReceipt } from "@/components/icons";
 import { PublicFrame } from "@/components/ui";
+import { authCallbackUrl } from "@/lib/site-url";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Entrar · Pa' llevar" };
@@ -60,6 +61,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </div>
           <LoginForm
             initialSignup={alta}
+            emailRedirectTo={authCallbackUrl()}
             initialError={error ? "No se pudo entrar. Intenta con tu correo y contraseña." : null}
           />
         </div>

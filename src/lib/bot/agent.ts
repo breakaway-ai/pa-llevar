@@ -26,7 +26,7 @@ export type HistoryEntry = {
 };
 
 export type AgentContext = {
-  restaurant: { id: string; name: string };
+  restaurant: { id: string; name: string; tableCount?: number | null };
   customerId: string;
   menu: MenuForBot;
   history: HistoryEntry[];
@@ -68,14 +68,17 @@ export function orderTools(orders: AgentOrders) {
   return {
     set_order: tool({
       description:
-        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, el total y los datos que faltan. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo, y cuando diga si es para mesa o para llevar.",
+        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, notas, el total y los datos que faltan. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo, y cuando diga si es para mesa o para llevar. Si responde tableError, esa mesa no existe.",
       inputSchema: z.object({
         items: z
           .array(
             z.object({
               dish_id: z.string().min(1).describe("El id del platillo, tal como aparece en el menú."),
               qty: z.number().int().describe("Cantidad, de 1 a 50."),
-              notes: z.string().nullish().describe("Indicaciones del cliente para este platillo, si las dio."),
+              notes: z
+                .string()
+                .nullish()
+                .describe("Indicación exacta del cliente para este platillo, como 'sin cebolla'. Omítela si no dijo ninguna."),
             }),
           )
           .describe("Todos los platillos del pedido en este momento."),
@@ -86,7 +89,9 @@ export function orderTools(orders: AgentOrders) {
         table: z
           .union([z.string(), z.number()])
           .nullish()
-          .describe("Número o nombre de la mesa, solo cuando service es mesa."),
+          .describe(
+            "Número de mesa, solo cuando service es mesa. Si la fonda tiene mesas configuradas, tiene que estar en ese rango.",
+          ),
       }),
       contextSchema: customerContext,
       execute: logged("set_order", async (input: SetOrderInput, ids) => {
@@ -139,6 +144,7 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps) {
         menu: ctx.menu,
         demo: ctx.demo,
         demoChargeCents: ctx.demoChargeCents,
+        tableCount: ctx.restaurant.tableCount,
       }),
       // Tools and this prompt are the same for every customer of the day, so they cache.
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },

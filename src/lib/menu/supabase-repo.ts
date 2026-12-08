@@ -1,5 +1,6 @@
 import { adminDb } from "@/lib/db/admin";
 import type { DishRow, MenuRow } from "@/lib/db/types";
+import { calendarDay } from "@/lib/domain/time";
 import type { EditableDish, Menu, MenuRepo } from "./repo";
 
 const BUCKET = "menus";
@@ -12,7 +13,7 @@ function toMenu(row: MenuRow): Menu {
   return {
     id: row.id,
     restaurantId: row.restaurant_id,
-    businessDay: row.business_day,
+    businessDay: calendarDay(row.business_day),
     status: row.status,
     imageUrl: row.image_url,
   };

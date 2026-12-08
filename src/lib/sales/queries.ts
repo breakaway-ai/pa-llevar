@@ -1,5 +1,6 @@
 import { adminDb } from "@/lib/db/admin";
 import { addDays, businessDay, businessDayStart } from "@/lib/domain/time";
+import { LIST_PAGE_SIZE, clampPage, emptyPage, pageCount, type Page } from "@/lib/panel/page";
 import { customerLabel } from "@/lib/panel/queries";
 
 export type PaidOrder = {
@@ -106,28 +107,32 @@ export type CustomerStats = {
   lastOrderAt: string | null;
 };
 
-/** Every customer who has written, with what they have paid for. Best customers first. */
-export async function customerStats(restaurantId: string): Promise<CustomerStats[]> {
-  const [customers, orders] = await Promise.all([
-    adminDb().from("customers").select("id, name, phone10, wa_id").eq("restaurant_id", restaurantId),
-    adminDb()
-      .from("orders")
-      .select("customer_id, total_cents, paid_at")
-      .eq("restaurant_id", restaurantId)
-      .in("status", ["paid", "delivered"]),
-  ]);
-  if (customers.error) throw new Error(`No se pudieron leer los clientes: ${customers.error.message}`);
-  if (orders.error) throw new Error(`No se pudieron leer los clientes: ${orders.error.message}`);
-
-  return customers.data
-    .map((row) => {
-      const own = orders.data.filter((o) => o.customer_id === row.id);
-      return {
-        ...customerLabel(row),
-        orders: own.length,
-        spentCents: own.reduce((sum, o) => sum + o.total_cents, 0),
-        lastOrderAt: own.reduce<string | null>((last, o) => (o.paid_at && (!last || o.paid_at > last) ? o.paid_at : last), null),
-      };
-    })
-    .sort((a, b) => b.spentCents - a.spentCents || b.orders - a.orders || a.name.localeCompare(b.name));
+/** One page of customers, best spenders first. The ranking is done in Postgres. */
+export async function customerStatsPage(restaurantId: string, page: number): Promise<Page<CustomerStats>> {
+  const db = adminDb();
+  const counted = await db
+    .from("customers")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", restaurantId);
+  if (counted.error) throw new Error(`No se pudieron leer los clientes: ${counted.error.message}`);
+  const total = counted.count ?? 0;
+  if (total === 0) return emptyPage();
+  const safePage = clampPage(page, total, LIST_PAGE_SIZE);
+  const { data, error } = await db.rpc("customer_stats_page", {
+    p_restaurant: restaurantId,
+    p_limit: LIST_PAGE_SIZE,
+    p_offset: (safePage - 1) * LIST_PAGE_SIZE,
+  });
+  if (error) throw new Error(`No se pudieron leer los clientes: ${error.message}`);
+  return {
+    items: data.map((row) => ({
+      ...customerLabel(row),
+      orders: Number(row.orders),
+      spentCents: Number(row.spent_cents),
+      lastOrderAt: row.last_order_at,
+    })),
+    page: safePage,
+    pages: pageCount(total, LIST_PAGE_SIZE),
+    total,
+  };
 }

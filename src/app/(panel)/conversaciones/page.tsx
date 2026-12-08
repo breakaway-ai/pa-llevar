@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { requireRestaurant } from "@/lib/auth";
 import { IconChat } from "@/components/icons";
-import { Avatar, EmptyState, PageHeader } from "@/components/ui";
+import { Avatar, EmptyState, PageHeader, Pager } from "@/components/ui";
 import { formatChatStamp } from "@/lib/domain/time";
-import { conversations } from "@/lib/panel/queries";
+import { parsePage } from "@/lib/panel/page";
+import { conversationPage } from "@/lib/panel/queries";
 import { LiveRefresh } from "../live-refresh";
 
 export const metadata = { title: "Chats · Pa' llevar" };
@@ -19,14 +20,15 @@ function preview(c: {
   return c.lastDirection === "out" ? `Bot: ${text}` : text;
 }
 
-export default async function ConversationsPage() {
+export default async function ConversationsPage({ searchParams }: PageProps<"/conversaciones">) {
   const { restaurant } = await requireRestaurant();
-  const list = await conversations(restaurant.id);
+  const { pagina } = await searchParams;
+  const list = await conversationPage(restaurant.id, parsePage(pagina));
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="Conversaciones" lede="Lo que el bot contesta por ti. Si respondes desde la app, ese chat se pausa." />
       <LiveRefresh table="messages" filter={`restaurant_id=eq.${restaurant.id}`} />
-      {list.length === 0 ? (
+      {list.total === 0 ? (
         <EmptyState
           title="Nadie ha escrito todavía"
           icon={<IconChat className="size-7" />}
@@ -36,7 +38,7 @@ export default async function ConversationsPage() {
         </EmptyState>
       ) : (
         <ul className="card max-w-3xl divide-y divide-line overflow-hidden">
-          {list.map((c) => (
+          {list.items.map((c) => (
             <li key={c.customer.id}>
               <Link href={`/conversaciones/${c.customer.id}`} className="tap flex min-h-18 items-center gap-3 px-4 py-3">
                 <Avatar name={c.customer.name} />
@@ -55,6 +57,13 @@ export default async function ConversationsPage() {
           ))}
         </ul>
       )}
+      <div className="max-w-3xl">
+        <Pager
+          page={list.page}
+          pages={list.pages}
+          href={(page) => (page <= 1 ? "/conversaciones" : `/conversaciones?pagina=${page}`)}
+        />
+      </div>
     </div>
   );
 }

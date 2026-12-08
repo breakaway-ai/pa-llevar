@@ -16,7 +16,7 @@ export function supabaseBotRepo(): BotRepo {
     async resolve(msg) {
       const restaurant = await db
         .from("restaurants")
-        .select("id, name, wa_phone_number_id")
+        .select("id, name, wa_phone_number_id, table_count")
         .eq("wa_phone_number_id", msg.phoneNumberId)
         .maybeSingle();
       if (restaurant.error) fail("No se pudo buscar el restaurante", restaurant.error);
@@ -34,6 +34,7 @@ export function supabaseBotRepo(): BotRepo {
           id: restaurant.data.id,
           name: restaurant.data.name,
           waPhoneNumberId: restaurant.data.wa_phone_number_id,
+          tableCount: restaurant.data.table_count,
         },
         customerId: customer.data.id,
       };
@@ -96,7 +97,7 @@ export function supabaseBotRepo(): BotRepo {
       if (orders.data.length === 0) return [];
       const items = await db
         .from("order_items")
-        .select("order_id, dish_name, qty")
+        .select("order_id, dish_name, qty, notes")
         .in(
           "order_id",
           orders.data.map((o) => o.id),
@@ -108,7 +109,9 @@ export function supabaseBotRepo(): BotRepo {
         totalCents: o.total_cents,
         createdAt: o.created_at,
         paidAt: o.paid_at,
-        items: items.data.filter((i) => i.order_id === o.id).map((i) => `${i.qty} ${i.dish_name}`),
+        items: items.data
+          .filter((i) => i.order_id === o.id)
+          .map((i) => (i.notes ? `${i.qty} ${i.dish_name} (${i.notes})` : `${i.qty} ${i.dish_name}`)),
       }));
     },
 

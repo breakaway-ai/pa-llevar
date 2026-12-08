@@ -1,6 +1,16 @@
 import { adminDb } from "@/lib/db/admin";
 import type { BotPauseReason, MessageActor, OrderStatus, ServiceKind } from "@/lib/db/types";
 import { businessDay, businessDayStart } from "@/lib/domain/time";
+import {
+  ORDER_PAGE_SIZE,
+  THREAD_PAGE_SIZE,
+  LIST_PAGE_SIZE,
+  clampPage,
+  emptyPage,
+  pageCount,
+  pageRange,
+  type Page,
+} from "./page";
 
 // Read models for the owner's panel. Every query is scoped by restaurant id, which the
 // caller gets from requireRestaurant(). The hand-written database types declare no
@@ -135,77 +145,141 @@ export async function todaysOrders(restaurantId: string, now: Date = new Date())
   return attachDetails(restaurantId, data);
 }
 
-/** All non-draft orders of one customer, newest first. */
-export async function customerOrders(restaurantId: string, customerId: string): Promise<BoardOrder[]> {
+/** Paid and delivered totals for the customer header. The ticket list itself is paged. */
+export async function customerSpend(
+  restaurantId: string,
+  customerId: string,
+): Promise<{ orders: number; spentCents: number }> {
   const { data, error } = await adminDb()
+    .from("orders")
+    .select("total_cents")
+    .eq("restaurant_id", restaurantId)
+    .eq("customer_id", customerId)
+    .in("status", ["paid", "delivered"]);
+  if (error) fail("los pedidos", error.message);
+  return {
+    orders: data.length,
+    spentCents: data.reduce((sum, row) => sum + row.total_cents, 0),
+  };
+}
+
+/** One page of a customer's non-draft orders, newest first. */
+export async function customerOrders(
+  restaurantId: string,
+  customerId: string,
+  page: number,
+): Promise<Page<BoardOrder>> {
+  const db = adminDb();
+  const counted = await db
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", restaurantId)
+    .eq("customer_id", customerId)
+    .neq("status", "draft");
+  if (counted.error) fail("los pedidos", counted.error.message);
+  const total = counted.count ?? 0;
+  if (total === 0) return emptyPage();
+  const safePage = clampPage(page, total, ORDER_PAGE_SIZE);
+  const { from, to } = pageRange(safePage, ORDER_PAGE_SIZE);
+  const { data, error } = await db
     .from("orders")
     .select(ORDER_COLUMNS)
     .eq("restaurant_id", restaurantId)
     .eq("customer_id", customerId)
     .neq("status", "draft")
     .order("created_at", { ascending: false })
-    .limit(100);
+    .range(from, to);
   if (error) fail("los pedidos", error.message);
-  return attachDetails(restaurantId, data);
+  return {
+    items: await attachDetails(restaurantId, data),
+    page: safePage,
+    pages: pageCount(total, ORDER_PAGE_SIZE),
+    total,
+  };
 }
 
-/** One row per customer who has written, most recent conversation first. */
-export async function conversations(restaurantId: string): Promise<ConversationSummary[]> {
-  const { data, error } = await adminDb()
-    .from("messages")
-    .select("customer_id, direction, kind, body, created_at, actor")
+/**
+ * One page of conversations, newest first. The latest message of each customer
+ * lives on the customer row (see 0006), so this does not scan the message log.
+ */
+export async function conversationPage(restaurantId: string, page: number): Promise<Page<ConversationSummary>> {
+  const db = adminDb();
+  const counted = await db
+    .from("customers")
+    .select("id", { count: "exact", head: true })
     .eq("restaurant_id", restaurantId)
-    .order("created_at", { ascending: false })
-    .limit(1000);
+    .not("last_message_at", "is", null);
+  if (counted.error) fail("las conversaciones", counted.error.message);
+  const total = counted.count ?? 0;
+  if (total === 0) return emptyPage();
+  const safePage = clampPage(page, total, LIST_PAGE_SIZE);
+  const { from, to } = pageRange(safePage, LIST_PAGE_SIZE);
+  const { data, error } = await db
+    .from("customers")
+    .select(
+      "id, name, phone10, wa_id, bot_paused_manual, bot_paused_until, last_message_at, last_message_body, last_message_kind, last_message_direction, last_message_actor",
+    )
+    .eq("restaurant_id", restaurantId)
+    .not("last_message_at", "is", null)
+    .order("last_message_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
   if (error) fail("las conversaciones", error.message);
-
-  const latest = new Map<string, (typeof data)[number]>();
-  for (const message of data) if (!latest.has(message.customer_id)) latest.set(message.customer_id, message);
-  const ids = [...latest.keys()];
-  const customers = await customersById(restaurantId, ids);
-  const pauses = new Map<string, boolean>();
-  if (ids.length > 0) {
-    const pauseRows = await adminDb()
-      .from("customers")
-      .select("id, bot_paused_manual, bot_paused_until")
-      .eq("restaurant_id", restaurantId)
-      .in("id", ids);
-    if (pauseRows.error) fail("las conversaciones", pauseRows.error.message);
-    for (const row of pauseRows.data) pauses.set(row.id, isBotPaused(row));
-  }
-  return [...latest.values()].map((message) => ({
-    customer: customers.get(message.customer_id) ?? { id: message.customer_id, ...UNKNOWN },
-    lastBody: message.body,
-    lastKind: message.kind,
-    lastDirection: message.direction,
-    lastActor: message.actor,
-    lastAt: message.created_at,
-    paused: pauses.get(message.customer_id) ?? false,
-  }));
+  return {
+    items: data.map((row) => ({
+      customer: customerLabel(row),
+      lastBody: row.last_message_body ?? "",
+      lastKind: row.last_message_kind ?? "text",
+      lastDirection: row.last_message_direction === "out" ? "out" : "in",
+      lastActor: row.last_message_actor,
+      lastAt: row.last_message_at ?? "",
+      paused: isBotPaused(row),
+    })),
+    page: safePage,
+    pages: pageCount(total, LIST_PAGE_SIZE),
+    total,
+  };
 }
 
 export async function getCustomer(restaurantId: string, customerId: string): Promise<CustomerLabel | null> {
   return (await customersById(restaurantId, [customerId])).get(customerId) ?? null;
 }
 
-/** The last 200 messages with a customer, oldest first. */
-export async function thread(restaurantId: string, customerId: string): Promise<ThreadMessage[]> {
-  const { data, error } = await adminDb()
+export type ThreadPage = { messages: ThreadMessage[]; hasOlder: boolean };
+
+/**
+ * One page of a chat, oldest first within the page. Without `before`, this is
+ * the latest page. `before` is the oldest instant already shown, and the next
+ * page is strictly older than that.
+ */
+export async function thread(
+  restaurantId: string,
+  customerId: string,
+  opts: { before?: string } = {},
+): Promise<ThreadPage> {
+  let query = adminDb()
     .from("messages")
     .select("id, direction, actor, kind, body, created_at")
     .eq("restaurant_id", restaurantId)
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false })
-    .limit(200);
+    .order("id", { ascending: false })
+    .limit(THREAD_PAGE_SIZE + 1);
+  if (opts.before) query = query.lt("created_at", opts.before);
+  const { data, error } = await query;
   if (error) fail("los mensajes", error.message);
-  return data.reverse().map((m) => ({
-    id: m.id,
-    direction: m.direction,
-    actor: m.actor,
-    kind: m.kind,
-    body: m.body,
-    createdAt: m.created_at,
-  }));
+  const hasOlder = data.length > THREAD_PAGE_SIZE;
+  return {
+    messages: data.slice(0, THREAD_PAGE_SIZE).reverse().map((m) => ({
+      id: m.id,
+      direction: m.direction,
+      actor: m.actor,
+      kind: m.kind,
+      body: m.body,
+      createdAt: m.created_at,
+    })),
+    hasOlder,
+  };
 }
 
 export async function conversationPause(restaurantId: string, customerId: string): Promise<PauseState | null> {
@@ -223,6 +297,20 @@ export async function conversationPause(restaurantId: string, customerId: string
     reason: data.bot_pause_reason,
     paused: isBotPaused(data),
   };
+}
+
+/** Whether a menu is published for today's business day in Mexico City. */
+export async function hasPublishedMenuToday(restaurantId: string, now: Date = new Date()): Promise<boolean> {
+  const { data, error } = await adminDb()
+    .from("menus")
+    .select("id")
+    .eq("restaurant_id", restaurantId)
+    .eq("status", "published")
+    .eq("business_day", businessDay(now))
+    .limit(1)
+    .maybeSingle();
+  if (error) fail("el menú", error.message);
+  return data !== null;
 }
 
 /** Ids come from the URL; anything that is not a uuid would make Postgres raise. */
