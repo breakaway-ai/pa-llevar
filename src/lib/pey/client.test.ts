@@ -71,8 +71,9 @@ describe("createPush", () => {
     }
   });
 
-  it("throws PeyError with the API error type", async () => {
+  it("throws PeyError with the API error type and logs it without the phone", async () => {
     mockFetch(400, { error: { type: "INVALID_AMOUNT", message: "Amount must be a number greater than 0" } });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const err = await createPush({
       amountCents: 0,
       phone10: "5512345678",
@@ -84,6 +85,11 @@ describe("createPush", () => {
     expect(err.status).toBe(400);
     expect(err.type).toBe("INVALID_AMOUNT");
     expect(err.message).toContain("Amount must be");
+    expect(spy).toHaveBeenCalledWith(
+      "[pey] POST /codi/pn falló 400 INVALID_AMOUNT: Amount must be a number greater than 0",
+      expect.objectContaining({ phoneNumber: "***5678", amount: 0 }),
+    );
+    spy.mockRestore();
   });
 
   it("throws PeyError even when the error body is not JSON", async () => {
