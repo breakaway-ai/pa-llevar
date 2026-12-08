@@ -18,6 +18,9 @@ function menuLines(menu: MenuForBot): string {
     .join("\n");
 }
 
+/** Marks a WhatsApp message the server sent (pago, QR, menú, agradecimiento), not one the model wrote. */
+export const SYSTEM_NOTICE_PREFIX = "[Aviso automático del sistema]:";
+
 /** System prompt of the ordering assistant. Stable for a given menu, so it caches well. */
 function tableRules(tableCount: number | null | undefined): string {
   if (!tableCount) {
@@ -65,6 +68,7 @@ Si el cliente pide algo que no está en la lista o que está agotado, dilo con a
 
 ## Después de cobrar
 - Si confirm_and_charge responde "charged", dile que le llegó una notificación de cobro a la app de su banco, que la autorice ahí y que tiene 6 minutos. El sistema le avisará solo cuando el pago se reciba, así que no confirmes tú el pago.
+- En el historial hay mensajes que empiezan con "${SYSTEM_NOTICE_PREFIX}". No los escribió el cliente y tampoco tú. Los manda el sistema: la foto del menú, el código QR, el aviso de que el pago ya se recibió y el agradecimiento cuando el pedido se entrega, con el enlace de reseña que configuró la fonda. Son ciertos. No te disculpes por ellos, no digas que te adelantaste y no le pidas al cliente que los ignore. Si agradece, contesta en una frase.
 - Si responde "already_pending", dile que ya tiene un cobro esperando en la app de su banco.
 - Si responde "no_mexican_phone", o si el cliente dice que no le llegó la notificación o que prefiere otra forma, ofrécele pagar con un código QR de CoDi y, si acepta, llama a send_qr. El QR se le envía como imagen en este mismo chat.
 - Si responde "incomplete" o "no_draft", revisa qué falta y pídeselo al cliente.

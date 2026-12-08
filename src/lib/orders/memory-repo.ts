@@ -11,7 +11,6 @@ export function memoryOrdersRepo(seed: {
   const lines = new Map<string, OrderLine[]>();
   const charges: Charge[] = [];
   const outbound: { customerId: string; kind: string; body: string }[] = [];
-  const uploads: string[] = [];
 
   const repo: OrdersRepo = {
     async getRestaurant(id) {
@@ -102,15 +101,10 @@ export function memoryOrdersRepo(seed: {
         .filter((o) => !charges.some((c) => c.orderId === o.id && c.status === "pending"))
         .map((o) => o.id);
     },
-    async uploadQr(chargeId) {
-      const url = `https://storage.test/menus/qr/${chargeId}.png`;
-      uploads.push(url);
-      return url;
-    },
     async saveOutbound(p) {
       outbound.push({ customerId: p.customerId, kind: p.kind, body: p.body });
     },
   };
 
-  return { repo, restaurants: seed.restaurants, orders, lines, charges, outbound, uploads };
+  return { repo, restaurants: seed.restaurants, orders, lines, charges, outbound };
 }

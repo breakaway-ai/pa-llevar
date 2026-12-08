@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendImage, sendText, verifyMetaSignature, WhatsAppError } from "./client";
+import { sendImage, sendImageBytes, sendText, verifyMetaSignature, WhatsAppError } from "./client";
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn(async () => new Response(JSON.stringify(body), { status }));
@@ -65,6 +65,56 @@ describe("sendImage", () => {
     const fn = mockFetch(200, { messages: [{ id: "wamid.OUT3" }] });
     await sendImage("PNID1", "5215512345678", "https://x.test/qr.png");
     expect(lastCall(fn).body.image).toEqual({ link: "https://x.test/qr.png" });
+  });
+});
+
+describe("sendImageBytes", () => {
+  it("uploads the png and sends it by media id", async () => {
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "media-1" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ messages: [{ id: "wamid.QR" }] }), { status: 200 }));
+    vi.stubGlobal("fetch", fn);
+
+    const png = Buffer.from("hola");
+    expect(await sendImageBytes("PNID1", "5215512345678", png, "Escanea", "restaurant-token")).toEqual({
+      waMessageId: "wamid.QR",
+    });
+
+    const [uploadUrl, uploadInit] = fn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(uploadUrl).toBe("https://graph.facebook.com/v25.0/PNID1/media");
+    expect(uploadInit.method).toBe("POST");
+    expect(new Headers(uploadInit.headers).get("authorization")).toBe("Bearer restaurant-token");
+    expect(new Headers(uploadInit.headers).has("content-type")).toBe(false);
+    expect(uploadInit.body).toBeInstanceOf(FormData);
+    const form = uploadInit.body as FormData;
+    expect(form.get("messaging_product")).toBe("whatsapp");
+    expect(form.get("type")).toBe("image/png");
+    const file = form.get("file");
+    expect(file).toBeInstanceOf(Blob);
+    expect(await (file as Blob).text()).toBe("hola");
+
+    const [sendUrl, sendInit] = fn.mock.calls[1] as unknown as [string, RequestInit];
+    expect(sendUrl).toBe("https://graph.facebook.com/v25.0/PNID1/messages");
+    expect(JSON.parse(String(sendInit.body))).toEqual({
+      messaging_product: "whatsapp",
+      to: "5215512345678",
+      type: "image",
+      image: { id: "media-1", caption: "Escanea" },
+    });
+    expect(new Headers(sendInit.headers).get("authorization")).toBe("Bearer restaurant-token");
+  });
+
+  it("does not send the message when WhatsApp rejects the image", async () => {
+    const fn = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: { message: "Media upload error", code: 131053 } }), { status: 400 }),
+    );
+    vi.stubGlobal("fetch", fn);
+    const err = await sendImageBytes("PNID1", "5215512345678", Buffer.from("x"), "Escanea").catch((e) => e);
+    expect(err).toBeInstanceOf(WhatsAppError);
+    expect(err.code).toBe(131053);
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });
 
