@@ -95,8 +95,8 @@ describe("setDraft", () => {
     expect(r).toMatchObject({ ok: true, totalCents: 37500, missing: [] });
     if (!r.ok) throw new Error("unreachable");
     expect(r.lines).toEqual([
-      { name: "Chilaquiles verdes", qty: 3, subtotalCents: 25500 },
-      { name: "Torta de milanesa", qty: 2, subtotalCents: 12000 },
+      { name: "Chilaquiles verdes", qty: 3, subtotalCents: 25500, notes: null },
+      { name: "Torta de milanesa", qty: 2, subtotalCents: 12000, notes: null },
     ]);
     expect(s.store.orders).toHaveLength(1);
     expect(s.store.orders[0]).toMatchObject({ status: "draft", service: "mesa", tableLabel: "4", totalCents: 37500 });
@@ -137,13 +137,51 @@ describe("setDraft", () => {
 
   it("replaces the lines of the same draft and keeps what was already answered", async () => {
     await fullOrder(s);
-    const r = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1, notes: "sin cebolla" }] });
-    expect(r).toMatchObject({ ok: true, totalCents: 6000, missing: [] });
+    const r = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1, notes: "  sin   cebolla  " }] });
+    expect(r).toMatchObject({
+      ok: true,
+      totalCents: 6000,
+      missing: [],
+      lines: [{ name: "Torta de milanesa", qty: 1, notes: "sin cebolla" }],
+    });
     expect(s.store.orders).toHaveLength(1);
     expect(s.store.orders[0]).toMatchObject({ service: "mesa", tableLabel: "4" });
     expect(s.store.lines.get(s.store.orders[0].id)).toEqual([
       { dishId: torta, name: "Torta de milanesa", unitPriceCents: 6000, qty: 1, notes: "sin cebolla" },
     ]);
+  });
+
+  it("drops a blank note and keeps a real one on the tool result", async () => {
+    const r = await s.setDraft({
+      ...ids,
+      items: [
+        { dishId: torta, qty: 1, notes: "   " },
+        { dishId: chilaquiles, qty: 1, notes: "sin crema" },
+      ],
+      service: "llevar",
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      lines: [
+        { name: "Torta de milanesa", notes: null },
+        { name: "Chilaquiles verdes", notes: "sin crema" },
+      ],
+    });
+  });
+
+  it("refuses a table number the fonda does not have and does not keep it", async () => {
+    s.store.restaurants[0].tableCount = 6;
+    const bad = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "mesa", tableLabel: "9" });
+    expect(bad).toMatchObject({ ok: true, missing: ["table"], tableError: "out_of_range", tableCount: 6 });
+    expect(s.store.orders[0].tableLabel).toBeNull();
+
+    const word = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "mesa", tableLabel: "ventana" });
+    expect(word).toMatchObject({ ok: true, missing: ["table"], tableError: "not_a_number" });
+
+    const ok = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "mesa", tableLabel: "04" });
+    expect(ok).toMatchObject({ ok: true, missing: [], tableCount: 6 });
+    expect(s.store.orders[0].tableLabel).toBe("4");
+    expect(ok).not.toHaveProperty("tableError");
   });
 
   it("drops the table when the order becomes to go", async () => {
@@ -284,6 +322,18 @@ describe("markPaid", () => {
       "✅ Pago recibido por $0.01 (cobro de demostración; tu pedido es de $375.00). Tu pedido #1 ya está en preparación.",
     );
     expect(s.store.outbound).toHaveLength(1);
+  });
+
+  it("repeats dish notes when it confirms the payment", async () => {
+    const s = setup();
+    await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1, notes: "sin cebolla" }], service: "llevar" });
+    await s.confirmAndCharge(ids);
+    await s.markPaid(s.store.charges[0].id);
+    expect(s.wa.sendText).toHaveBeenCalledWith(
+      "PNID1",
+      "5215512345678",
+      "✅ Pago recibido por $60.00. Tu pedido #1 ya está en preparación. Indicaciones: 1 Torta de milanesa: sin cebolla.",
+    );
   });
 
   it("keeps the payment even if WhatsApp fails to deliver the confirmation", async () => {

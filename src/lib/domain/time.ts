@@ -13,6 +13,21 @@ export function businessDay(now: Date = new Date()): string {
 }
 
 /**
+ * Calendar day stored in a `date` column. Takes the YYYY-MM-DD prefix and does
+ * not parse the value as an instant: midnight UTC must stay that calendar day,
+ * not the previous evening in Mexico City.
+ */
+export function calendarDay(value: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
+  return match ? match[1] : value;
+}
+
+/** True when this menu was published for today's business day in Mexico City. */
+export function isPublishedToday(status: string, storedDay: string, now: Date = new Date()): boolean {
+  return status === "published" && calendarDay(storedDay) === businessDay(now);
+}
+
+/**
  * First instant of a business day. Mexico City has had no daylight saving time
  * since 2022, so the offset is fixed.
  */

@@ -7,9 +7,12 @@ import { browserDb } from "@/lib/db/client";
 export function LoginForm({
   initialError = null,
   initialSignup = false,
+  emailRedirectTo = null,
 }: {
   initialError?: string | null;
   initialSignup?: boolean;
+  /** Canonical /auth/callback. The browser origin is only used when the server has no public URL. */
+  emailRedirectTo?: string | null;
 }) {
   const router = useRouter();
   const [signup, setSignup] = useState(initialSignup);
@@ -30,7 +33,7 @@ export function LoginForm({
       const { data, error } = await browserDb().auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+        options: { emailRedirectTo: emailRedirectTo || `${window.location.origin}/auth/callback` },
       });
       setBusy(false);
       if (error) {

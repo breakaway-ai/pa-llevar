@@ -38,9 +38,10 @@ function fakeOrders() {
     setDraft: vi.fn<AgentOrders["setDraft"]>(async () => ({
       ok: true,
       orderId: "o1",
-      lines: [{ name: "Torta de milanesa", qty: 2, subtotalCents: 12000 }],
+      lines: [{ name: "Torta de milanesa", qty: 2, subtotalCents: 12000, notes: "sin cebolla" }],
       totalCents: 12000,
       missing: [],
+      tableCount: null,
     })),
     confirmAndCharge: vi.fn<AgentOrders["confirmAndCharge"]>(async () => ({
       status: "charged",
@@ -99,7 +100,12 @@ describe("runAgent", () => {
     expect(result.toolCallId).toBe("tu_set_order");
     expect(result.output).toMatchObject({
       type: "json",
-      value: { ok: true, totalCents: 12000, total: "$120.00" },
+      value: {
+        ok: true,
+        totalCents: 12000,
+        total: "$120.00",
+        lines: [{ name: "Torta de milanesa", qty: 2, notes: "sin cebolla", subtotal: "$120.00" }],
+      },
     });
   });
 
@@ -118,6 +124,15 @@ describe("runAgent", () => {
     expect(turns(calls[0])).toEqual([
       { role: "user", content: [{ type: "text", text: "Quiero dos tortas para llevar" }] },
     ]);
+  });
+
+  it("tells the model how many tables the fonda has", async () => {
+    const { model, calls } = scripted(text("¿En qué mesa?"));
+    await runAgent(
+      { ...ctx, restaurant: { ...ctx.restaurant, tableCount: 8 } },
+      { model, orders: fakeOrders() },
+    );
+    expect(system(calls[0])[0]).toContain("del 1 al 8");
   });
 
   it("mentions the demo charge amount only in demo mode", async () => {

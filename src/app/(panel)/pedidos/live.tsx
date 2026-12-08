@@ -22,10 +22,13 @@ export function LiveOrders({
   restaurantId,
   orders,
   mockPay = false,
+  menuPublished = false,
 }: {
   restaurantId: string;
   orders: BoardOrder[];
   mockPay?: boolean;
+  /** Today's menu is already published, so the empty kitchen should not ask to build it. */
+  menuPublished?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -99,10 +102,11 @@ export function LiveOrders({
         <EmptyState
           title="La cocina está en calma"
           icon={<IconReceipt className="size-7" />}
-          action={{ href: "/menu", label: "Armar el menú de hoy" }}
+          action={menuPublished ? undefined : { href: "/menu", label: "Armar el menú de hoy" }}
         >
-          Cuando un cliente pida por WhatsApp, el pedido aparece aquí al momento. Si todavía no publicas el menú, empieza
-          con una foto del pizarrón.
+          {menuPublished
+            ? "El menú de hoy ya está publicado. Cuando un cliente pida por WhatsApp, el pedido aparece aquí al momento."
+            : "Cuando un cliente pida por WhatsApp, el pedido aparece aquí al momento. Si todavía no publicas el menú, empieza con una foto del pizarrón."}
         </EmptyState>
       ) : (
         <div className="grid gap-x-5 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
