@@ -71,6 +71,10 @@ Todo lo de la entrega está enlazado desde aquí. El número de WhatsApp del bot
 | Probar el cobro sin pey | [docs/pruebas-modo-mock.md](docs/pruebas-modo-mock.md) |
 | Referencia del API de pey | [docs/pey-api.md](docs/pey-api.md) |
 
+<p align="center">
+  <img src="docs/readme/cempasuchil.png" alt="Guirnalda de cempasúchil." width="100%">
+</p>
+
 ## Arquitectura
 
 ```
