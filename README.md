@@ -114,6 +114,10 @@ npm run typecheck
 
 Requiere Node.js 26 o superior.
 
+<p align="center">
+  <img src="docs/readme/grecas.png" alt="Greca decorativa." width="100%">
+</p>
+
 ## Configuración
 
 1. **Supabase**: aplica `supabase/migrations` (incluida `0006_tables_and_pages.sql` y `0007_tabs_tone_and_lock.sql`) y crea un usuario en Authentication. Si no tiene fila en `memberships`, `/onboarding` crea la fonda.
