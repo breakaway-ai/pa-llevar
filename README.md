@@ -98,6 +98,10 @@ El bot y la lectura del menú usan el AI SDK con Vercel AI Gateway. El modelo po
 
 La lógica vive en servicios puros con repositorios inyectados: en producción usan Supabase y en las pruebas, memoria. El dinero se maneja en centavos enteros.
 
+<p align="center">
+  <img src="docs/readme/cliente.png" alt="Un cliente pidiendo desde su celular." width="200">
+</p>
+
 ## Desarrollo
 
 ```bash
