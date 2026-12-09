@@ -130,6 +130,8 @@ export function supabaseBotRepo(): BotRepo {
           role: m.direction === "in" ? ("user" as const) : ("assistant" as const),
           text: m.actor === "owner" ? `[La dueña contestó por WhatsApp]: ${m.body}` : m.body,
           at: m.created_at,
+          // Payment, thank-you, menu and QR texts are stored as the bot but have no model turn.
+          automatic: m.direction === "out" && m.actor === "bot" && m.model_messages == null,
           // A turn saved by an older SDK, or by hand, falls back to its text.
           messages: m.model_messages ? storedTurn.safeParse(m.model_messages).data : undefined,
         }));

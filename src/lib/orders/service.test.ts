@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PeyError } from "@/lib/pey/client";
+import { MOCK_QR_PNG_BASE64, PeyError } from "@/lib/pey/client";
 import { businessDay } from "@/lib/domain/time";
 import { memoryOrdersRepo } from "./memory-repo";
 import { createOrdersService, type OrdersDeps } from "./service";
@@ -40,7 +40,7 @@ function setup(opts: { demoChargeCents?: number } = {}) {
     createPush: vi.fn<OrdersDeps["pey"]["createPush"]>(async () => ({ transactionId: `TX${++tx}`, codiId: "1" })),
     createQr: vi.fn<OrdersDeps["pey"]["createQr"]>(async () => ({
       qrId: `QR${++tx}`,
-      qrImageBase64: "aGVsbG8=",
+      qrImageBase64: MOCK_QR_PNG_BASE64,
       qrString: "{}",
     })),
     getTransaction: vi.fn<OrdersDeps["pey"]["getTransaction"]>(async () => ({
@@ -51,7 +51,7 @@ function setup(opts: { demoChargeCents?: number } = {}) {
   let wamid = 0;
   const wa = {
     sendText: vi.fn<OrdersDeps["wa"]["sendText"]>(async () => ({ waMessageId: `wamid.${++wamid}` })),
-    sendImage: vi.fn<OrdersDeps["wa"]["sendImage"]>(async () => ({ waMessageId: `wamid.${++wamid}` })),
+    sendImageBytes: vi.fn<OrdersDeps["wa"]["sendImageBytes"]>(async () => ({ waMessageId: `wamid.${++wamid}` })),
   };
   const service = createOrdersService({
     repo: store.repo,
@@ -304,13 +304,22 @@ describe("requestQr", () => {
     expect(s.pey.createQr).toHaveBeenCalledWith(expect.objectContaining({ amountCents: 37500, numRef: "1" }));
     const qrCharge = s.store.charges.find((c) => c.kind === "qr")!;
     expect(qrCharge).toMatchObject({ qrId: "QR2", status: "pending", amountCents: 37500 });
-    expect(s.wa.sendImage).toHaveBeenCalledWith(
+    expect(s.wa.sendImageBytes).toHaveBeenCalledWith(
       "PNID1",
       "5215512345678",
-      `https://storage.test/menus/qr/${qrCharge.id}.png`,
+      Buffer.from(MOCK_QR_PNG_BASE64, "base64"),
       expect.stringContaining("$375.00"),
     );
     expect(s.store.outbound.at(-1)).toMatchObject({ kind: "image" });
+  });
+
+  it("does not tell WhatsApp to send a QR that is not a PNG", async () => {
+    const s = setup();
+    await fullOrder(s);
+    await s.confirmAndCharge(ids);
+    s.pey.createQr.mockResolvedValueOnce({ qrId: "QRbad", qrImageBase64: "aGVsbG8=", qrString: "{}" });
+    expect(await s.requestQr(ids)).toEqual({ status: "pey_error", type: "NO_QR_IMAGE" });
+    expect(s.wa.sendImageBytes).not.toHaveBeenCalled();
   });
 
   it("works straight from a complete draft, which is how foreign numbers pay", async () => {
@@ -527,7 +536,7 @@ describe("final review fixes", () => {
     const s = setup({ demoChargeCents: 1 });
     await fullOrder(s);
     await s.requestQr(ids);
-    expect(s.wa.sendImage.mock.calls[0][3]).toContain("$0.01");
+    expect(s.wa.sendImageBytes.mock.calls[0][3]).toContain("$0.01");
     await s.markPaid(s.store.charges[0].id);
     expect(s.wa.sendText.mock.calls[0][2]).toBe(
       "✅ Pago recibido por $0.01 (cobro de demostración; tu pedido es de $375.00). Tu pedido #1 ya está en preparación.",
