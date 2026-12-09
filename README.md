@@ -144,3 +144,7 @@ npx tsx --env-file=.env.local scripts/smoke-charge.ts 5512345678
 - Un pedido solo se marca pagado si el webhook corresponde a un cobro propio y el monto coincide.
 - Todas las escrituras pasan por el servidor con la llave de servicio; el navegador solo puede leer las filas de su restaurante (RLS).
 - El token de WhatsApp de cada fonda va cifrado en `whatsapp_credentials`. Ningún secreto vive en el repositorio ni en variables `NEXT_PUBLIC_`.
+
+<p align="center">
+  <img src="docs/readme/ollas.png" alt="Ollas de barro." width="100%">
+</p>
