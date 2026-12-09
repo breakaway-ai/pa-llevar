@@ -134,6 +134,10 @@ Prueba rápida de un cobro real de un centavo:
 npx tsx --env-file=.env.local scripts/smoke-charge.ts 5512345678
 ```
 
+<p align="center">
+  <img src="docs/readme/chiles.png" alt="Fila de chiles." width="100%">
+</p>
+
 ## Seguridad
 
 - Los webhooks de pey y de Meta se verifican por firma antes de procesarse.
