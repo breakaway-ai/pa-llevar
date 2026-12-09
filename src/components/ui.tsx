@@ -34,19 +34,25 @@ export function SiteFooter({ showPrivacy = true }: { showPrivacy?: boolean }) {
           <BrandMark size={28} />
           Hecho en México para el Hackatón México 2026.
         </p>
-        {showPrivacy ? (
-          <p>
+        <p className="flex flex-wrap items-center gap-x-5">
+          <a
+            href="https://github.com/breakaway-ai/pa-llevar"
+            className="text-link inline-flex min-h-11 items-center"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Ver el código
+          </a>
+          {showPrivacy ? (
             <Link href="/privacidad" className="text-link inline-flex min-h-11 items-center">
               Aviso de privacidad
             </Link>
-          </p>
-        ) : (
-          <p>
+          ) : (
             <Link href="/" className="text-link inline-flex min-h-11 items-center">
               Volver al inicio
             </Link>
-          </p>
-        )}
+          )}
+        </p>
       </div>
     </footer>
   );
