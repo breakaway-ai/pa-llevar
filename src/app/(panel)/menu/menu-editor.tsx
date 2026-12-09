@@ -16,14 +16,49 @@ type Dish = {
   available: boolean;
 };
 
+type MenuStatus = "live" | "old" | "draft";
+
 type Props = {
   menuId: string;
-  /** live: published today. old: published on a previous day. draft: not published yet. */
-  status: "live" | "old" | "draft";
   dishes: Dish[];
 };
 
-export function MenuEditor({ menuId, status, dishes }: Props) {
+/** Sits under the menu photo, so publishing does not wait at the bottom of the list. */
+export function PublishMenu({
+  menuId,
+  status,
+  canPublish,
+}: {
+  menuId: string;
+  status: MenuStatus;
+  canPublish: boolean;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <div className="flex flex-col gap-2">
+      {error ? <Alert>{error}</Alert> : null}
+      <button
+        type="button"
+        disabled={pending || !canPublish}
+        aria-busy={pending}
+        onClick={() => {
+          setError(null);
+          startTransition(async () => {
+            const result = await publish(menuId);
+            if (!result.ok) setError(result.error);
+          });
+        }}
+        className="btn btn-cilantro btn-lg w-full"
+      >
+        {pending ? "Guardando…" : status === "live" ? "Volver a publicar" : "Publicar menú de hoy"}
+      </button>
+    </div>
+  );
+}
+
+export function MenuEditor({ menuId, dishes }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(dishes.length === 0 ? "new" : null);
@@ -165,18 +200,6 @@ export function MenuEditor({ menuId, status, dishes }: Props) {
         {dishes.length === 0 ? (
           <p className="text-sm leading-relaxed text-cacao-suave">Agrega al menos un platillo para poder publicar.</p>
         ) : null}
-
-        <div className={`z-10 lg:static ${editing ? "" : "sticky bottom-[calc(5rem+env(safe-area-inset-bottom))]"}`}>
-          <button
-            type="button"
-            disabled={pending || dishes.length === 0}
-            aria-busy={pending}
-            onClick={() => act(() => publish(menuId))}
-            className="btn btn-cilantro btn-lg w-full shadow-lift"
-          >
-            {pending ? "Guardando…" : status === "live" ? "Volver a publicar" : "Publicar menú de hoy"}
-          </button>
-        </div>
       </div>
 
     </section>

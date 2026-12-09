@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { IconCamera, IconPlus } from "@/components/icons";
 import { discardMenu, startBlankMenu, uploadMenuPhoto } from "./actions";
+import { PublishMenu } from "./menu-editor";
 
 const MAX_SIDE = 1600;
 /** Chalkboard anyone can load without looking for a photo. It does not publish a menu by itself. */
@@ -28,12 +29,18 @@ export function PhotoUpload({
   imageUrl,
   header,
   children,
+  menuId = null,
+  menuStatus = "draft",
+  canPublish = false,
 }: {
   hasMenu: boolean;
   canStartBlank: boolean;
   imageUrl: string | null;
   header: ReactNode;
   children: ReactNode;
+  menuId?: string | null;
+  menuStatus?: "live" | "old" | "draft";
+  canPublish?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
@@ -105,6 +112,7 @@ export function PhotoUpload({
   function renderActions() {
     return (
     <>
+      {hasMenu && menuId ? <PublishMenu menuId={menuId} status={menuStatus} canPublish={canPublish} /> : null}
       {hasMenu ? null : (
         <button
           type="button"

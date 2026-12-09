@@ -25,6 +25,9 @@ export default async function MenuPage() {
       hasMenu={Boolean(editable)}
       canStartBlank={!editable || (editable.menu.status === "published" && !liveToday)}
       imageUrl={editable?.menu.imageUrl ?? null}
+      menuId={editable?.menu.id ?? null}
+      menuStatus={status}
+      canPublish={Boolean(editable && editable.dishes.some((dish) => dish.available))}
       header={
         <PageHeader
           title="Menú del día"
@@ -36,7 +39,6 @@ export default async function MenuPage() {
       {editable ? (
         <MenuEditor
           menuId={editable.menu.id}
-          status={status}
           dishes={editable.dishes.map((d) => ({
             id: d.id,
             name: d.name,
