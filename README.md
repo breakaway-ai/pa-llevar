@@ -17,6 +17,31 @@ La entrada al panel es correo y contraseña. Cada fonda puede conectar su propio
   <img src="docs/readme/serape.png" alt="" width="100%">
 </p>
 
+## Entrega del Hackatón México 2026
+
+Todo lo de la entrega está enlazado desde aquí. El usuario y la contraseña de prueba no están en este repositorio: se entregan al enviar el proyecto.
+
+| Qué | Dónde |
+| --- | --- |
+| Demo pública | https://pa-llevar-five.vercel.app |
+| Panel de la fonda | https://pa-llevar-five.vercel.app/login |
+| Video de demostración | [Pa llevar.mp4 en Google Drive](https://drive.google.com/file/d/1R4GKVz1qAjJYQvGp2rJ4kTpvSGBIgNnO/view?usp=sharing) |
+| WhatsApp del bot | [número entregado solo al jurado] ([abrir chat](https://wa.me/[número entregado solo al jurado])) |
+| Descripción del proyecto | [docs/entrega/descripcion.md](docs/entrega/descripcion.md) |
+| Instrucciones para probarlo | [docs/entrega/instrucciones-de-prueba.md](docs/entrega/instrucciones-de-prueba.md) |
+| Componentes previos y de terceros | [docs/entrega/componentes.md](docs/entrega/componentes.md) |
+| Integrantes | [docs/entrega/integrantes.md](docs/entrega/integrantes.md) |
+| Índice de la entrega | [docs/entrega/README.md](docs/entrega/README.md) |
+
+### Documentación del proyecto
+
+| Qué | Dónde |
+| --- | --- |
+| Diseño visual | [DESIGN.md](DESIGN.md) |
+| Conectar el WhatsApp de cada fonda | [docs/configuracion-meta-embedded-signup.md](docs/configuracion-meta-embedded-signup.md) |
+| Probar el cobro sin pey | [docs/pruebas-modo-mock.md](docs/pruebas-modo-mock.md) |
+| Referencia del API de pey | [docs/pey-api.md](docs/pey-api.md) |
+
 ## Arquitectura
 
 ```
