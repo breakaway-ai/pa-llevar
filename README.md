@@ -13,6 +13,17 @@ Un bot de WhatsApp con inteligencia artificial que toma los pedidos de una fonda
 
 La entrada al panel es correo y contraseña. Cada fonda puede conectar su propio WhatsApp. La contraseña de la demo no se guarda en este repositorio.
 
+## Qué hace
+
+Pa' llevar convierte el WhatsApp de una fonda en un mesero que toma pedidos y cobra con CoDi, sin comisión. Está pensado para fonditas: la dueña no necesita saber de tecnología, y el cliente pide por el mismo WhatsApp de siempre.
+
+1. **Menú del día.** La dueña sube una foto del pizarrón o de la hoja del día. La IA saca platillos y precios, ella los revisa y publica. También se arma una imagen del menú para compartir. Si un platillo se acaba, lo marca como agotado y el bot deja de ofrecerlo.
+2. **Pedido por WhatsApp.** El cliente escribe como siempre, por ejemplo "quiero 3 chilaquiles y 2 tortas". El bot arma el pedido, confirma el total y lo toma para llevar.
+3. **Cobro con CoDi.** Al confirmar, el cliente recibe el cobro en la app de su banco. Si la notificación no llega o el cobro vence, el bot manda un QR. El pedido solo pasa a pagado cuando Pey avisa el pago y el monto coincide.
+4. **Panel de la cocina.** El pedido aparece como pagado en tiempo real, con quién pidió. Desde el panel también se ven las conversaciones, los clientes que regresan y las ventas. Si la dueña contesta un chat desde WhatsApp Business, el bot se pausa en ese chat y ella retoma la conversación.
+
+En la demo del hackatón cada pedido se cobra a un centavo.
+
 <p align="center">
   <img src="docs/readme/serape.png" alt="" width="100%">
 </p>
