@@ -34,6 +34,11 @@ it("keeps the charging rules when the owner picks a voice", () => {
   expect(buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false })).not.toContain("de usted");
 });
 
+it("asks for a clear yes before sending a QR", () => {
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
+  expect(prompt).toContain("pídele que lo confirme antes de llamarla");
+});
+
 it("tells the bot that payment and thank-you texts were sent by the system", () => {
   const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
   expect(prompt).toContain(SYSTEM_NOTICE_PREFIX);

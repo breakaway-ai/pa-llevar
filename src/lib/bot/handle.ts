@@ -14,24 +14,29 @@ const NEW_CONVERSATION_MS = 6 * 60 * 60 * 1000;
 const QR_ASK = /\bqr\b|c[oó]digo\s+qr/i;
 /** The customer already got a "sent" and is saying the picture is not in the chat. */
 const QR_MISSING = /no\s+(me\s+|te\s+)?(lleg|aparece|veo|hay|sali[oó]|est[aá])|sigue\s+sin|d[oó]nde\s+est[aá]/i;
+/** The model telling the customer the QR is already in the chat. A question is it asking to confirm. */
+const claimsQr = (reply: string) => !reply.includes("?") && /mandé|envié|ah[ií] (te )?va|acabo de (mandar|enviar)/i.test(reply);
 const QR_IMAGE_REPLY = "Ahí va la imagen del código QR. Ábrela y escanéala con la app de tu banco, opción CoDi.";
 const QR_FAILED_REPLY = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+
+/** send_qr had nothing to charge, so the model's own answer explains it better than a failure notice. */
+const NOTHING_TO_CHARGE = ["no_order", "stale", "superseded"];
 
 /** Whether this turn already got an image out. The model often says it sent the QR without calling the tool. */
 function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" | "absent" {
   if (!messages) return "absent";
-  let saw = false;
+  let failed = false;
   for (const message of messages) {
     if (message.role !== "tool" || !Array.isArray(message.content)) continue;
     for (const part of message.content) {
       if (part.type !== "tool-result" || part.toolName !== "send_qr") continue;
-      saw = true;
       const output = part.output as { status?: string; value?: { status?: string } };
       const status = output?.value?.status ?? output?.status;
       if (status === "sent") return "sent";
+      if (!status || !NOTHING_TO_CHARGE.includes(status)) failed = true;
     }
   }
-  return saw ? "failed" : "absent";
+  return failed ? "failed" : "absent";
 }
 
 export type BotRepo = {
@@ -78,8 +83,11 @@ export type BotDeps = {
   reconcileExpired: (restaurantId: string) => Promise<number>;
   runAgent: (ctx: AgentContext) => Promise<AgentReply>;
   wa: { sendText: typeof sendText; sendImage: typeof sendImage };
-  /** Used when the customer asks for a QR and the model answers without calling send_qr. */
-  requestQr?: (p: { restaurantId: string; customerId: string }) => Promise<{ status: string }>;
+  /**
+   * Used when the customer asks for a QR and the model answers without calling send_qr. Only for an
+   * order already waiting for payment: starting a charge takes the model and a clear yes.
+   */
+  resendQr?: (p: { restaurantId: string; customerId: string }) => Promise<{ status: string }>;
   demo: boolean;
   demoChargeCents?: number;
   now?: () => Date;
@@ -217,15 +225,22 @@ export function createInboundHandler(deps: BotDeps) {
 
       // The model often says the QR is in the chat and never calls send_qr, so no image goes out.
       const asked = msg.text ?? "";
-      if (QR_ASK.test(asked) && deps.requestQr) {
+      if (QR_ASK.test(asked) && deps.resendQr) {
         let status = sendQrStatus(turn);
         // A previous "sent" can mean Meta accepted an image the phone never showed.
         if (status === "sent" && QR_MISSING.test(asked)) status = "absent";
         if (status === "absent" && !(await superseded())) {
           try {
-            const result = await deps.requestQr({ restaurantId: restaurant.id, customerId });
+            const result = await deps.resendQr({ restaurantId: restaurant.id, customerId });
             if (result.status === "sent") reply = QR_IMAGE_REPLY;
-            else {
+            else if (result.status === "no_order") {
+              // Nothing is waiting for payment, so the model's answer stands, unless it says the
+              // image is in the chat. That turn is not stored: the next one would believe it.
+              if (claimsQr(reply)) {
+                reply = QR_FAILED_REPLY;
+                turn = undefined;
+              }
+            } else {
               console.error(`[bot] el QR del cliente ${customerId} no salió: ${result.status}`);
               reply = QR_FAILED_REPLY;
             }

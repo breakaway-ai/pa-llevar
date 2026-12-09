@@ -254,13 +254,15 @@ export function createOrdersService(deps: OrdersDeps) {
 
   /**
    * Sends a CoDi QR for the order awaiting payment, or for a complete draft
-   * (the way to pay for numbers that cannot receive the push).
+   * (the way to pay for numbers that cannot receive the push). With `onlyPending`
+   * a draft is left alone, because nobody said the customer confirmed it.
    */
-  async function requestQr(p: Ids): Promise<QrResult> {
+  async function requestQr(p: Ids, opts: { onlyPending?: boolean } = {}): Promise<QrResult> {
     await reconcileExpired(p.restaurantId);
     let order = await repo.findOrder(p.restaurantId, p.customerId, "awaiting_payment");
     let claimed = false;
     if (!order) {
+      if (opts.onlyPending) return { status: "no_order" };
       const draft = await repo.findOrder(p.restaurantId, p.customerId, "draft");
       if (!draft || (await incomplete(draft)).length > 0) return { status: "no_order" };
       if (await stale(draft)) return { status: "stale" };

@@ -65,7 +65,7 @@ function setup(
         return { waMessageId: `wamid.OUT${++n}` };
       }),
     },
-    requestQr: vi.fn<NonNullable<BotDeps["requestQr"]>>(),
+    resendQr: vi.fn<NonNullable<BotDeps["resendQr"]>>(async () => ({ status: "no_order" })),
     demo: false,
     now: () => new Date("2026-12-05T19:00:00Z"),
     debounceMs: opts.debounceMs ?? 0,
@@ -195,7 +195,7 @@ describe("handleInbound", () => {
       return { reply: "Te llegó el cobro.", messages: [] };
     });
     await s.handle(msg({ text: "sí, o mejor con qr" }));
-    expect(s.deps.requestQr).not.toHaveBeenCalled();
+    expect(s.deps.resendQr).not.toHaveBeenCalled();
   });
 
   it("lets only a newer text take over a written order, and any message take over an audio", async () => {
@@ -285,10 +285,42 @@ describe("handleInbound", () => {
     ]);
   });
 
+  it.each([
+    ["no draft yet", "¿aceptan qr?", "Sí, puedes pagar con un código QR de CoDi."],
+    ["an unconfirmed draft", "una torta, pago con qr", "Es una torta para llevar, $60.00. ¿Lo confirmas?"],
+  ])("leaves the model's answer alone with %s", async (_, text, reply) => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockResolvedValueOnce({ reply, messages: [] });
+    await s.handle(msg({ text }));
+    expect(s.sent).toEqual([{ kind: "text", body: reply }]);
+  });
+
+  it("leaves the model's answer alone when send_qr had nothing to charge", async () => {
+    const s = setup({ recentInbound: 1 });
+    const output = { type: "json" as const, value: { status: "no_order" } };
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "Claro, ¿qué te preparo?",
+      messages: [{ role: "tool", content: [{ type: "tool-result", toolCallId: "tu_1", toolName: "send_qr", output }] }],
+    });
+    await s.handle(msg({ text: "¿puedo pagar con qr?" }));
+    expect(s.sent.at(-1)?.body).toBe("Claro, ¿qué te preparo?");
+  });
+
+  it("does not claim a QR that nobody sent, nor remember that claim", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "Listo, te mandé el código QR.",
+      messages: [{ role: "assistant", content: "Listo, te mandé el código QR." }],
+    });
+    await s.handle(msg({ text: "con qr" }));
+    expect(s.sent.at(-1)?.body).toContain("No pude mandar la imagen");
+    expect(s.repo.saveOutbound).toHaveBeenCalledWith(expect.objectContaining({ modelMessages: undefined }));
+  });
+
   it("sends the QR when the customer asks and the model only claims it did", async () => {
     const requestQr = vi.fn(async () => ({ status: "sent" }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     s.deps.runAgent.mockResolvedValueOnce({
       reply: "Listo, te mandé el código QR de CoDi aquí en el chat para que pagues tu horchata.",
       messages: [],
@@ -303,7 +335,7 @@ describe("handleInbound", () => {
   it("does not send a second QR when the model already got one out", async () => {
     const requestQr = vi.fn(async () => ({ status: "sent" }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     const sent: ModelMessage = {
       role: "tool",
       content: [
@@ -326,7 +358,7 @@ describe("handleInbound", () => {
   it("sends another QR when the customer says the image never arrived", async () => {
     const requestQr = vi.fn(async () => ({ status: "sent", orderNumber: 54 }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     const sent: ModelMessage = {
       role: "tool",
       content: [
@@ -350,7 +382,7 @@ describe("handleInbound", () => {
   it("does not pretend the QR went out when the send failed", async () => {
     const requestQr = vi.fn(async () => ({ status: "send_error" }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     s.deps.runAgent.mockResolvedValueOnce({
       reply: "Listo, te mandé el código QR aquí en el chat.",
       messages: [],

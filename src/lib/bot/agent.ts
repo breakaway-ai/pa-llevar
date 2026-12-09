@@ -149,7 +149,7 @@ export function orderTools(orders: AgentOrders, run: Run) {
     }),
     send_qr: tool({
       description:
-        "Manda al cliente, como imagen en este chat, un código QR de CoDi para pagar su pedido. Úsala cuando no le llegue la notificación de cobro, cuando su número no sea mexicano o cuando prefiera pagar con QR.",
+        "Manda al cliente, como imagen en este chat, un código QR de CoDi para pagar su pedido. Úsala cuando no le llegue la notificación de cobro, cuando su número no sea mexicano o cuando prefiera pagar con QR. Si todavía no hay un cobro en curso, úsala solo después de que haya confirmado con un sí claro el pedido y el total.",
       inputSchema: z.object({}),
       contextSchema: customerContext,
       execute: guarded("send_qr", run, async (_: unknown, ids) => {

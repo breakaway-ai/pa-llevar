@@ -302,6 +302,16 @@ describe("requestQr", () => {
     expect(s.store.orders[0].status).toBe("awaiting_payment");
   });
 
+  it("only sends another QR for a pending order when asked to, and leaves a draft alone", async () => {
+    const s = setup();
+    await fullOrder(s);
+    expect(await s.requestQr(ids, { onlyPending: true })).toEqual({ status: "no_order" });
+    expect(s.store.orders[0].status).toBe("draft");
+    expect(s.pey.createQr).not.toHaveBeenCalled();
+    await s.confirmAndCharge(ids);
+    expect(await s.requestQr(ids, { onlyPending: true })).toEqual({ status: "sent", orderNumber: 1 });
+  });
+
   it("has nothing to charge without an order", async () => {
     const s = setup();
     expect(await s.requestQr(ids)).toEqual({ status: "no_order" });
