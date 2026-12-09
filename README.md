@@ -148,3 +148,7 @@ npx tsx --env-file=.env.local scripts/smoke-charge.ts 5512345678
 <p align="center">
   <img src="docs/readme/ollas.png" alt="Ollas de barro." width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/readme/elotes.png" alt="Elotes." width="100%">
+</p>
