@@ -29,10 +29,6 @@ Pa' llevar convierte el WhatsApp de una fonda en un mesero que toma pedidos y co
 En la demo del hackatón cada pedido se cobra a un centavo.
 
 <p align="center">
-  <img src="docs/readme/menu-fonda.jpg" alt="Pizarrón del menú del día de una fonda." width="420">
-</p>
-
-<p align="center">
   <img src="docs/readme/serape.png" alt="" width="100%">
 </p>
 
