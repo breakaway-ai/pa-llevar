@@ -12,7 +12,7 @@ type Table<Row, Optional extends keyof Row> = {
 type Base = { id: string; created_at: string };
 
 export type MenuStatus = "draft" | "published" | "archived";
-export type OrderStatus = "draft" | "awaiting_payment" | "paid" | "delivered" | "expired" | "cancelled";
+export type OrderStatus = "draft" | "on_account" | "awaiting_payment" | "paid" | "delivered" | "expired" | "cancelled";
 export type ServiceKind = "mesa" | "llevar";
 export type ChargeKind = "pn" | "qr";
 export type ChargeStatus = "pending" | "paid" | "expired";
@@ -28,6 +28,8 @@ export type RestaurantRow = Base & {
   google_review_url: string | null;
   /** How many tables the fonda has. Null until the owner sets it in Ajustes. */
   table_count: number | null;
+  /** Voice preset. Null keeps the original cálido voice. */
+  bot_tone: string | null;
 };
 export type WhatsAppCredentialRow = {
   restaurant_id: string;
@@ -71,6 +73,9 @@ export type CustomerRow = Base & {
   last_message_kind: string | null;
   last_message_direction: "in" | "out" | null;
   last_message_actor: MessageActor | null;
+  /** WhatsApp message id that currently owns the reply, so a burst is answered once. */
+  bot_lock: string | null;
+  bot_lock_at: string | null;
 };
 export type MessageRow = Base & {
   restaurant_id: string;
@@ -93,6 +98,8 @@ export type OrderRow = Base & {
   status: OrderStatus;
   total_cents: number;
   paid_at: string | null;
+  /** Dine-in tab. Stays true while the bill is waiting, so an expired charge reopens the tab. */
+  tab: boolean;
 };
 export type OrderItemRow = Base & {
   order_id: string;
@@ -145,6 +152,7 @@ export type Database = {
         | "thank_on_delivery"
         | "google_review_url"
         | "table_count"
+        | "bot_tone"
       >;
       whatsapp_credentials: Table<
         WhatsAppCredentialRow,
@@ -166,9 +174,11 @@ export type Database = {
         | "last_message_kind"
         | "last_message_direction"
         | "last_message_actor"
+        | "bot_lock"
+        | "bot_lock_at"
       >;
       messages: Table<MessageRow, Auto | "kind" | "body" | "wa_message_id" | "actor" | "model_messages">;
-      orders: Table<OrderRow, Auto | "service" | "table_label" | "status" | "total_cents" | "paid_at">;
+      orders: Table<OrderRow, Auto | "service" | "table_label" | "status" | "total_cents" | "paid_at" | "tab">;
       order_items: Table<OrderItemRow, Auto | "dish_id" | "notes">;
       charges: Table<ChargeRow, Auto | "pey_transaction_id" | "pey_qr_id" | "status" | "paid_at">;
       pey_events: Table<PeyEventRow, "created_at" | "note">;
@@ -189,6 +199,14 @@ export type Database = {
           spent_cents: number;
           last_order_at: string | null;
         }[];
+      };
+      claim_bot_lock: {
+        Args: { p_customer: string; p_owner: string; p_stale_seconds: number };
+        Returns: boolean;
+      };
+      release_bot_lock: {
+        Args: { p_customer: string; p_owner: string };
+        Returns: undefined;
       };
     };
     Enums: Record<string, never>;

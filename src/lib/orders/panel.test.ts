@@ -29,6 +29,14 @@ it("refuses to deliver an order that is not paid", async () => {
   expect(store.orders[0].status).toBe("awaiting_payment");
 });
 
+it("closes an open tab without charging it", async () => {
+  const { store, orderId, panel } = await setup("awaiting_payment");
+  store.orders[0].status = "on_account";
+  expect(await panel.closeTab("rest-1", orderId)).toBe(true);
+  expect(store.orders[0].status).toBe("cancelled");
+  await expect(panel.closeTab("rest-1", orderId)).rejects.toThrow("ya no está abierta");
+});
+
 it("refuses to touch another restaurant's order", async () => {
   const { store, orderId, panel } = await setup("paid");
   await expect(panel.markDelivered("rest-2", orderId)).rejects.toThrow("No autorizado");

@@ -54,7 +54,7 @@ Requiere Node.js 26 o superior.
 
 ## Configuración
 
-1. **Supabase**: aplica `supabase/migrations` (incluida `0006_tables_and_pages.sql`) y crea un usuario en Authentication. Si no tiene fila en `memberships`, `/onboarding` crea la fonda.
+1. **Supabase**: aplica `supabase/migrations` (incluida `0006_tables_and_pages.sql` y `0007_tabs_tone_and_lock.sql`) y crea un usuario en Authentication. Si no tiene fila en `memberships`, `/onboarding` crea la fonda.
 2. **Correo de confirmación**: en Authentication → URL Configuration, Site URL es la URL pública (`https://TU_DOMINIO`, sin barra final) y Redirect URLs incluye `https://TU_DOMINIO/auth/callback` más `http://localhost:3000/auth/callback` para desarrollo. En Vercel, `APP_URL` es esa misma URL. Si `APP_URL` o `NEXT_PUBLIC_SITE_URL` quedan en localhost, el deploy ignora ese valor y usa `https://$VERCEL_PROJECT_PRODUCTION_URL`.
 3. **Variables de entorno**: las de `.env.example`. `DEMO_CHARGE_CENTS=1` hace que todo pedido se cobre a un centavo. En un deploy público, `PEY_MODE` se queda en `live`.
 4. **WhatsApp**: en el panel, cada fonda conecta su número. La guía está en [docs/configuracion-meta-embedded-signup.md](docs/configuracion-meta-embedded-signup.md). El número de demostración puede seguir saliendo con `WHATSAPP_TOKEN` si la fonda no tiene token propio.

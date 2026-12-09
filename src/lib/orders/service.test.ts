@@ -184,6 +184,37 @@ describe("setDraft", () => {
     expect(ok).not.toHaveProperty("tableError");
   });
 
+  it("opens a mesa tab the kitchen can see, and keeps adding to the same ticket", async () => {
+    const opened = await s.setDraft({
+      ...ids,
+      items: [{ dishId: torta, qty: 1 }],
+      service: "mesa",
+      tableLabel: "4",
+      tab: true,
+    });
+    expect(opened).toMatchObject({ ok: true, onAccount: true, missing: [], totalCents: 6000 });
+    expect(s.store.orders).toHaveLength(1);
+    expect(s.store.orders[0]).toMatchObject({ status: "on_account", tab: true, tableLabel: "4" });
+
+    const more = await s.setDraft({
+      ...ids,
+      items: [
+        { dishId: torta, qty: 1 },
+        { dishId: chilaquiles, qty: 1 },
+      ],
+      tab: true,
+    });
+    expect(more).toMatchObject({ ok: true, onAccount: true, totalCents: 14500 });
+    expect(s.store.orders).toHaveLength(1);
+    expect(s.store.orders[0].status).toBe("on_account");
+  });
+
+  it("does not open a tab for para llevar", async () => {
+    const r = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "llevar", tab: true });
+    expect(r).toMatchObject({ ok: true, onAccount: false });
+    expect(s.store.orders[0]).toMatchObject({ status: "draft", tab: false, service: "llevar" });
+  });
+
   it("drops the table when the order becomes to go", async () => {
     await fullOrder(s);
     await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "llevar" });
@@ -331,6 +362,20 @@ describe("markPaid", () => {
       "✅ Pago recibido por $0.01 (cobro de demostración; tu pedido es de $375.00). Tu pedido #1 ya está en preparación.",
     );
     expect(s.store.outbound).toHaveLength(1);
+  });
+
+  it("charges an open tab once, and puts it back on the board if the charge expires", async () => {
+    const s = setup();
+    await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 2 }], service: "mesa", tableLabel: "4", tab: true });
+    expect(await s.confirmAndCharge(ids)).toEqual({ status: "charged", orderNumber: 1, chargedCents: 12000 });
+    expect(s.store.orders[0]).toMatchObject({ status: "awaiting_payment", tab: true });
+    expect(s.pey.createPush).toHaveBeenCalledTimes(1);
+
+    s.advance(361);
+    expect(await s.reconcileExpired(R)).toBe(1);
+    expect(s.store.orders[0].status).toBe("on_account");
+    expect(await s.confirmAndCharge(ids)).toMatchObject({ status: "charged", orderNumber: 1 });
+    expect(s.pey.createPush).toHaveBeenCalledTimes(2);
   });
 
   it("repeats dish notes when it confirms the payment", async () => {

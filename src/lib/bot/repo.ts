@@ -16,7 +16,7 @@ export function supabaseBotRepo(): BotRepo {
     async resolve(msg) {
       const restaurant = await db
         .from("restaurants")
-        .select("id, name, wa_phone_number_id, table_count")
+        .select("id, name, wa_phone_number_id, table_count, bot_tone")
         .eq("wa_phone_number_id", msg.phoneNumberId)
         .maybeSingle();
       if (restaurant.error) fail("No se pudo buscar el restaurante", restaurant.error);
@@ -35,6 +35,7 @@ export function supabaseBotRepo(): BotRepo {
           name: restaurant.data.name,
           waPhoneNumberId: restaurant.data.wa_phone_number_id,
           tableCount: restaurant.data.table_count,
+          tone: restaurant.data.bot_tone,
         },
         customerId: customer.data.id,
       };
@@ -59,11 +60,60 @@ export function supabaseBotRepo(): BotRepo {
         .eq("customer_id", customerId)
         .eq("direction", "in")
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error) fail("No se pudo leer el último mensaje", error);
       // Without a stored message there is nothing newer to wait for.
       return !data || data.wa_message_id === waMessageId;
+    },
+
+    async menuSentSince(customerId, since) {
+      const { count, error } = await db
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("customer_id", customerId)
+        .eq("direction", "out")
+        .eq("kind", "image")
+        .like("body", "Este es el menú de hoy%")
+        .gte("created_at", since.toISOString());
+      if (error) fail("No se pudo revisar si ya se mandó el menú", error);
+      return (count ?? 0) > 0;
+    },
+
+    async hasReplyAfter(customerId, waMessageId) {
+      const inbound = await db
+        .from("messages")
+        .select("created_at")
+        .eq("customer_id", customerId)
+        .eq("wa_message_id", waMessageId)
+        .maybeSingle();
+      if (inbound.error) fail("No se pudo leer el mensaje", inbound.error);
+      if (!inbound.data) return false;
+      const { count, error } = await db
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("customer_id", customerId)
+        .eq("direction", "out")
+        .eq("kind", "text")
+        .gt("created_at", inbound.data.created_at);
+      if (error) fail("No se pudo revisar si ya se contestó", error);
+      return (count ?? 0) > 0;
+    },
+
+    async claimTurn(customerId, owner) {
+      const { data, error } = await db.rpc("claim_bot_lock", {
+        p_customer: customerId,
+        p_owner: owner,
+        p_stale_seconds: 50,
+      });
+      if (error) fail("No se pudo tomar el turno del cliente", error);
+      return data === true;
+    },
+
+    async releaseTurn(customerId, owner) {
+      const { error } = await db.rpc("release_bot_lock", { p_customer: customerId, p_owner: owner });
+      if (error) fail("No se pudo soltar el turno del cliente", error);
     },
 
     async history(customerId, limit) {
