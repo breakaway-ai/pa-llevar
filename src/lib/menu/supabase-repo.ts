@@ -152,6 +152,15 @@ export function supabaseMenuRepo(): MenuRepo {
       if (error) fail("No se pudo quitar el platillo", error);
     },
 
+    async archiveOpen(restaurantId) {
+      const { error } = await db
+        .from("menus")
+        .update({ status: "archived" })
+        .eq("restaurant_id", restaurantId)
+        .neq("status", "archived");
+      if (error) fail("No se pudo borrar el menú", error);
+    },
+
     async publish(menuId, businessDay) {
       const menu = await getMenu(menuId);
       if (!menu) throw new Error("Ese menú no existe");

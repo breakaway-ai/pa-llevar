@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { IconCamera, IconPlus } from "@/components/icons";
-import { startBlankMenu, uploadMenuPhoto } from "./actions";
+import { discardMenu, startBlankMenu, uploadMenuPhoto } from "./actions";
 
 const MAX_SIDE = 1600;
 /** Chalkboard anyone can load without looking for a photo. It does not publish a menu by itself. */
@@ -38,6 +38,8 @@ export function PhotoUpload({
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const [starting, startBlankTransition] = useTransition();
+  const [deleting, startDelete] = useTransition();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function send(file: File) {
@@ -82,6 +84,15 @@ export function PhotoUpload({
     });
   }
 
+  function discard() {
+    setError(null);
+    startDelete(async () => {
+      const result = await discardMenu();
+      if (!result.ok) setError(result.error);
+      else setConfirmDelete(false);
+    });
+  }
+
   function startBlank() {
     setError(null);
     startBlankTransition(async () => {
@@ -97,7 +108,7 @@ export function PhotoUpload({
       {hasMenu ? null : (
         <button
           type="button"
-          disabled={pending || starting}
+          disabled={pending || starting || deleting}
           aria-busy={pending}
           onClick={loadSample}
           className="btn btn-primary btn-lg w-full"
@@ -108,7 +119,7 @@ export function PhotoUpload({
       )}
       <button
         type="button"
-        disabled={pending || starting}
+        disabled={pending || starting || deleting}
         aria-busy={hasMenu ? pending : undefined}
         onClick={() => input.current?.click()}
         className={hasMenu ? "btn btn-secondary btn-lg w-full" : "text-link min-h-11 self-start text-sm"}
@@ -116,10 +127,39 @@ export function PhotoUpload({
         {hasMenu ? <IconCamera className="size-6" /> : null}
         {pending && hasMenu ? "Leyendo el menú…" : hasMenu ? "Subir otra foto" : "Elegir otra foto"}
       </button>
+      {hasMenu && confirmDelete ? (
+        <div className="card flex flex-col gap-2 p-3">
+          <p className="font-extrabold text-barro-deep">¿Borrar este menú?</p>
+          <p className="text-sm leading-relaxed text-cacao-suave">
+            Deja de estar a la venta. Los pedidos que ya se hicieron se quedan.
+          </p>
+          <button
+            type="button"
+            onClick={discard}
+            disabled={deleting}
+            aria-busy={deleting}
+            className="btn btn-danger w-full"
+          >
+            {deleting ? "Borrando…" : "Sí, borrar"}
+          </button>
+          <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className="btn btn-ghost w-full">
+            Cancelar
+          </button>
+        </div>
+      ) : hasMenu ? (
+        <button
+          type="button"
+          disabled={pending || starting || deleting}
+          onClick={() => setConfirmDelete(true)}
+          className="btn btn-danger w-full"
+        >
+          Borrar menú
+        </button>
+      ) : null}
       {canStartBlank ? (
         <button
           type="button"
-          disabled={pending || starting}
+          disabled={pending || starting || deleting}
           aria-busy={starting}
           onClick={startBlank}
           className="btn btn-secondary btn-lg w-full"

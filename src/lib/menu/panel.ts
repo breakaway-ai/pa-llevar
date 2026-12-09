@@ -78,6 +78,11 @@ export function createMenuPanel({ repo, service, readPhoto }: MenuPanelDeps) {
       await ownMenu(restaurantId, menuId);
       return service.publishMenu(menuId);
     },
+
+    /** Takes the restaurant's menus off sale. Orders already placed stay. */
+    discard(restaurantId: string): Promise<void> {
+      return repo.archiveOpen(restaurantId);
+    },
   };
 }
 

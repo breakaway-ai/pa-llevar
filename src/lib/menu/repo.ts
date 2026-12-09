@@ -57,6 +57,8 @@ export type MenuRepo = {
   removeDish(dishId: string): Promise<void>;
   /** Archives the restaurant's other published menus and publishes this one for `businessDay`. */
   publish(menuId: string, businessDay: string): Promise<void>;
+  /** Hides every open menu of the restaurant. Past orders keep their reference. */
+  archiveOpen(restaurantId: string): Promise<void>;
   setImageUrl(menuId: string, imageUrl: string | null): Promise<void>;
   /** Stores the menu image and resolves to its public URL. */
   uploadImage(menuId: string, png: Buffer): Promise<string>;

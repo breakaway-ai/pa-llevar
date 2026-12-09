@@ -11,7 +11,6 @@ export const metadata = { title: "Menú · Pa' llevar" };
 const STATUS_BADGE = {
   live: { label: "Publicado hoy", tone: "bg-cilantro-soft text-cilantro" },
   old: { label: "Publicado otro día", tone: "bg-maiz text-maiz-deep" },
-  draft: { label: "Borrador", tone: "border border-line bg-papel text-cacao" },
 };
 
 export default async function MenuPage() {
@@ -19,7 +18,7 @@ export default async function MenuPage() {
   const editable = await menuPanel().editableMenu(restaurant.id);
   const liveToday = editable ? isPublishedToday(editable.menu.status, editable.menu.businessDay) : false;
   const status = editable?.menu.status === "published" ? (liveToday ? "live" : "old") : "draft";
-  const badge = editable ? STATUS_BADGE[status] : null;
+  const badge = status === "live" || status === "old" ? STATUS_BADGE[status] : null;
 
   return (
     <PhotoUpload

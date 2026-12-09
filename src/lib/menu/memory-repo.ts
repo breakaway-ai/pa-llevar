@@ -70,6 +70,11 @@ export function memoryMenuRepo() {
       const index = dishes.findIndex((d) => d.id === dishId);
       if (index >= 0) dishes.splice(index, 1);
     },
+    async archiveOpen(restaurantId) {
+      for (const menu of menus) {
+        if (menu.restaurantId === restaurantId && menu.status !== "archived") menu.status = "archived";
+      }
+    },
     async publish(menuId, businessDay) {
       const menu = find(menuId)!;
       for (const other of menus) {

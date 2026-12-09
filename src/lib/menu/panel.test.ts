@@ -73,6 +73,17 @@ describe("menu panel", () => {
     expect(editable!.dishes.map((d) => d.name)).toEqual(["Sopa"]);
   });
 
+  it("discards this fonda's menus and leaves the other one", async () => {
+    const s = await setup();
+    await s.panel.publish("rest-1", s.mine.menuId);
+    await s.panel.startBlank("rest-1");
+    await s.panel.discard("rest-1");
+    expect(await s.panel.editableMenu("rest-1")).toBeNull();
+    expect(s.store.menus.filter((m) => m.restaurantId === "rest-1").every((m) => m.status === "archived")).toBe(true);
+    expect(s.store.menus.find((m) => m.id === s.theirs.menuId)!.status).toBe("draft");
+    expect(await s.panel.editableMenu("rest-2")).toMatchObject({ menu: { id: s.theirs.menuId } });
+  });
+
   it("publishes its own menu and removes its own dishes", async () => {
     const s = await setup();
     await s.panel.publish("rest-1", s.mine.menuId);

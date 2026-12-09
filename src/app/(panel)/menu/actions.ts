@@ -69,3 +69,7 @@ export async function removeDish(dishId: string): Promise<ActionResult> {
 export async function publish(menuId: string): Promise<ActionResult> {
   return run((restaurantId) => menuPanel().publish(restaurantId, menuId));
 }
+
+export async function discardMenu(): Promise<ActionResult> {
+  return run((restaurantId) => menuPanel().discard(restaurantId));
+}
