@@ -8,16 +8,16 @@ Tiempo estimado: 5 minutos. Costo: un centavo por pedido (modo demostración).
 - La app de un banco mexicano con CoDi activado en ese mismo número (BBVA, Banorte, Santander, Citibanamex, HSBC, Nu, etc.). Para activarlo: en la app de tu banco busca "CoDi" y registra tu dispositivo.
 - Un navegador para ver el panel de la fonda.
 
-Datos de acceso. Al pegarlos en el portal, sustituye los cuatro huecos. En este archivo la contraseña se queda como `{{CONTRASEÑA}}`: no se sube al repositorio.
+Datos de acceso:
 
-- Demo pública: `{{APP_URL}}`
-- WhatsApp del bot: `{{NUMERO_DEL_BOT}}`
-- Panel: `{{APP_URL}}/login`
-- Usuario de prueba: `{{USUARIO}}` · Contraseña: `{{CONTRASEÑA}}`
+- Demo pública: https://pa-llevar-five.vercel.app
+- WhatsApp del bot: [número entregado solo al jurado] (https://wa.me/[número entregado solo al jurado])
+- Panel: https://pa-llevar-five.vercel.app/login
+- Usuario y contraseña de prueba: se entregan en el campo de instrucciones al enviar el proyecto. No están en este repositorio.
 
 ## 1. Abre el panel (la vista de la fonda)
 
-1. Entra a `{{APP_URL}}/login` con el usuario de prueba.
+1. Entra a https://pa-llevar-five.vercel.app/login con el usuario de prueba.
 2. Llegas a **Pedidos**.
 3. Deja esta pestaña abierta. Lo ideal es verla en una computadora mientras pides desde el celular.
 
