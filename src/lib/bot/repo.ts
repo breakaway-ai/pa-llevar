@@ -16,7 +16,7 @@ export function supabaseBotRepo(): BotRepo {
     async resolve(msg) {
       const restaurant = await db
         .from("restaurants")
-        .select("id, name, wa_phone_number_id")
+        .select("id, name, wa_phone_number_id, bot_tone")
         .eq("wa_phone_number_id", msg.phoneNumberId)
         .maybeSingle();
       if (restaurant.error) fail("No se pudo buscar el restaurante", restaurant.error);
@@ -34,6 +34,7 @@ export function supabaseBotRepo(): BotRepo {
           id: restaurant.data.id,
           name: restaurant.data.name,
           waPhoneNumberId: restaurant.data.wa_phone_number_id,
+          tone: restaurant.data.bot_tone,
         },
         customerId: customer.data.id,
       };
@@ -51,20 +52,49 @@ export function supabaseBotRepo(): BotRepo {
       return count ?? 0;
     },
 
-    async isLatestInbound(customerId, waMessageId) {
-      const { data, error } = await db
+    async isLatestInbound(customerId, waMessageId, onlyText) {
+      let query = db
         .from("messages")
         .select("wa_message_id")
         .eq("customer_id", customerId)
-        .eq("direction", "in")
-        // An audio or a sticker gets its own canned answer and never takes over a written order.
-        .eq("kind", "text")
+        .eq("direction", "in");
+      if (onlyText) query = query.eq("kind", "text");
+      const { data, error } = await query
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error) fail("No se pudo leer el último mensaje", error);
       // Without a stored message there is nothing newer to wait for.
       return !data || data.wa_message_id === waMessageId;
+    },
+
+    async menuSentSince(customerId, since) {
+      const { count, error } = await db
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("customer_id", customerId)
+        .eq("direction", "out")
+        .eq("kind", "image")
+        .like("body", "Este es el menú de hoy%")
+        .gte("created_at", since.toISOString());
+      if (error) fail("No se pudo revisar si ya se mandó el menú", error);
+      return (count ?? 0) > 0;
+    },
+
+    async claimTurn(customerId, owner) {
+      const { data, error } = await db.rpc("claim_bot_lock", {
+        p_customer: customerId,
+        p_owner: owner,
+        p_stale_seconds: 50,
+      });
+      if (error) fail("No se pudo tomar el turno del cliente", error);
+      return data === true;
+    },
+
+    async releaseTurn(customerId, owner) {
+      const { error } = await db.rpc("release_bot_lock", { p_customer: customerId, p_owner: owner });
+      if (error) fail("No se pudo soltar el turno del cliente", error);
     },
 
     async history(customerId, limit) {
@@ -81,6 +111,8 @@ export function supabaseBotRepo(): BotRepo {
           role: m.direction === "in" ? ("user" as const) : ("assistant" as const),
           text: m.actor === "owner" ? `[La dueña contestó por WhatsApp]: ${m.body}` : m.body,
           at: m.created_at,
+          // Payment, thank-you, menu and QR texts are stored as the bot but have no model turn.
+          automatic: m.direction === "out" && m.actor === "bot" && m.model_messages == null,
           // A turn saved by an older SDK, or by hand, falls back to its text.
           messages: m.model_messages ? storedTurn.safeParse(m.model_messages).data : undefined,
         }));

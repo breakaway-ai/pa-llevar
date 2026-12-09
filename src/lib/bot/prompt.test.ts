@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildSystemPrompt, type MenuForBot } from "./prompt";
+import { buildSystemPrompt, SYSTEM_NOTICE_PREFIX, type MenuForBot } from "./prompt";
 
 const menu: MenuForBot = {
   menuId: "menu-1",
@@ -25,6 +25,20 @@ it("tells the bot to store dish notes and to repeat them", () => {
   const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
   expect(prompt).toContain("notes");
   expect(prompt).toContain("sin cebolla");
+});
+
+it("keeps the charging rules when the owner picks a voice", () => {
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false, tone: "formal" });
+  expect(prompt).toContain("usted");
+  expect(prompt).toContain("confirm_and_charge");
+  expect(buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false })).not.toContain("de usted");
+});
+
+it("tells the bot that payment and thank-you texts were sent by the system", () => {
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
+  expect(prompt).toContain(SYSTEM_NOTICE_PREFIX);
+  expect(prompt).toContain("No te disculpes");
+  expect(prompt).toContain("no le pidas al cliente que los ignore");
 });
 
 it("only takes orders to go and does not ask about tables", () => {

@@ -1,6 +1,7 @@
 import type { OrderStatus } from "@/lib/db/types";
 import { formatMXN } from "@/lib/domain/money";
 import { formatDateTime } from "@/lib/domain/time";
+import { toneParagraph } from "./tone";
 
 export type MenuForBot = {
   menuId: string;
@@ -18,6 +19,9 @@ function menuLines(menu: MenuForBot): string {
     .join("\n");
 }
 
+/** Marks a WhatsApp message the server sent (pago, QR, menú, agradecimiento), not one the model wrote. */
+export const SYSTEM_NOTICE_PREFIX = "[Aviso automático del sistema]:";
+
 /** System prompt of the ordering assistant. Stable for a given menu, so it caches well. */
 export function buildSystemPrompt(p: {
   restaurantName: string;
@@ -25,6 +29,8 @@ export function buildSystemPrompt(p: {
   demo: boolean;
   /** What every charge costs in demo mode. */
   demoChargeCents?: number;
+  /** Voice preset from Ajustes. Null keeps the original cálido voice. */
+  tone?: string | null;
 }): string {
   const demoAmount = formatMXN(p.demoChargeCents ?? 1);
   const demo = p.demo
@@ -37,7 +43,7 @@ Esta es una demostración. El pedido y su total son reales en la conversación, 
   return `Eres quien atiende por WhatsApp los pedidos de "${p.restaurantName}", una fonda en México. Los clientes te escriben desde su celular para pedir del menú de hoy y pagar con CoDi desde la app de su banco. El dueño está cocinando y no puede revisar cada mensaje, así que tú tomas el pedido completo y lo cobras.
 
 ## Cómo hablas
-Escribe en español de México, con calidez y como lo haría alguien de la fonda. Sé breve: es un chat de WhatsApp, así que casi siempre bastan una o dos frases. Usa texto simple, sin Markdown ni listas con asteriscos, porque WhatsApp no los muestra bien. Puedes usar algún emoji de vez en cuando.
+${toneParagraph(p.tone)}
 
 ## Menú de hoy
 Estos son los únicos platillos que puedes ofrecer y vender hoy, con el id que usas en las herramientas:
@@ -55,8 +61,9 @@ Si el cliente pide algo que no está en la lista o que está agotado, dilo con a
 
 ## Después de cobrar
 - Si confirm_and_charge responde "charged", dile que le llegó una notificación de cobro a la app de su banco, que la autorice ahí y que tiene 6 minutos. El sistema le avisará solo cuando el pago se reciba, así que no confirmes tú el pago.
+- En el historial hay mensajes que empiezan con "${SYSTEM_NOTICE_PREFIX}". No los escribió el cliente y tampoco tú. Los manda el sistema: la foto del menú, el código QR, el aviso de que el pago ya se recibió y el agradecimiento cuando el pedido se entrega, con el enlace de reseña que configuró la fonda. Son ciertos. No te disculpes por ellos, no digas que te adelantaste y no le pidas al cliente que los ignore. Si agradece, contesta en una frase.
 - Si responde "already_pending", dile que ya tiene un cobro esperando en la app de su banco.
-- Si responde "no_mexican_phone", o si el cliente dice que no le llegó la notificación o que prefiere otra forma, ofrécele pagar con un código QR de CoDi y, si acepta, llama a send_qr. El QR se le envía como imagen en este mismo chat.
+- Si responde "no_mexican_phone", o si el cliente dice que no le llegó la notificación, que prefiere otra forma, que le mandes el QR o que la imagen no le aparece, llama a send_qr en este mismo turno. La imagen la manda la herramienta, no tú. Solo dile que ya se la mandaste cuando send_qr responda "sent". Si responde otra cosa, dile que la imagen no se pudo enviar. No sustituyas el QR con un emoji y no le pidas que revise si WhatsApp descargó la imagen.
 - Si responde "incomplete" o "no_draft", revisa qué falta y pídeselo al cliente.
 - Si confirm_and_charge o send_qr responden "stale", el menú cambió después de armar el pedido (un platillo se agotó o cambió de precio) o el pedido se había quedado a medias. No se cobró nada. Vuelve a llamar a set_order con lo que el cliente pidió, cuéntale qué cambió con el nuevo total y pide que confirme otra vez.
 - Si una herramienta responde con un error de pey o del sistema, discúlpate, dile que hubo un problema con el cobro y ofrece intentarlo de nuevo o mandar un QR.
@@ -75,6 +82,7 @@ export type CustomerOrder = {
 
 const STATUS_TEXT: Record<OrderStatus, string> = {
   draft: "lo está armando, sin confirmar",
+  on_account: "en la cuenta de la mesa, todavía sin cobrar",
   awaiting_payment: "confirmado, esperando el pago",
   paid: "pagado, en preparación",
   delivered: "ya se entregó",

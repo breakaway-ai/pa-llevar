@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRestaurant } from "@/lib/auth";
+import { isBotTone } from "@/lib/bot/tone";
 import { adminDb } from "@/lib/db/admin";
 
 export type RenameResult = { ok: true } | { ok: false; error: string };
@@ -16,6 +17,17 @@ export async function renameRestaurant(formData: FormData): Promise<RenameResult
   const { error } = await adminDb().from("restaurants").update({ name }).eq("id", restaurant.id);
   if (error) return { ok: false, error: "No se pudo guardar el nombre. Intenta de nuevo." };
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Saves the bot's voice. Cálido is the original one. */
+export async function saveTone(formData: FormData): Promise<RenameResult> {
+  const { restaurant } = await requireRestaurant();
+  const raw = String(formData.get("tone") ?? "").trim();
+  if (!isBotTone(raw)) return { ok: false, error: "Elige uno de los tonos." };
+  const { error } = await adminDb().from("restaurants").update({ bot_tone: raw }).eq("id", restaurant.id);
+  if (error) return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
+  revalidatePath("/ajustes");
   return { ok: true };
 }
 

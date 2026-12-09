@@ -10,7 +10,7 @@ import { z } from "zod";
 import { formatMXN } from "@/lib/domain/money";
 import { formatDateTime } from "@/lib/domain/time";
 import type { OrdersService } from "@/lib/orders";
-import { buildContext, buildSystemPrompt, type CustomerOrder, type MenuForBot } from "./prompt";
+import { buildContext, buildSystemPrompt, SYSTEM_NOTICE_PREFIX, type CustomerOrder, type MenuForBot } from "./prompt";
 
 export type { CustomerOrder, MenuForBot } from "./prompt";
 
@@ -23,10 +23,12 @@ export type HistoryEntry = {
   /** When the message was stored (ISO). */
   at?: string;
   messages?: ModelMessage[];
+  /** The server sent this (pago, QR, menú, agradecimiento). It is not the model's own reply. */
+  automatic?: boolean;
 };
 
 export type AgentContext = {
-  restaurant: { id: string; name: string };
+  restaurant: { id: string; name: string; tone?: string | null };
   customerId: string;
   menu: MenuForBot;
   history: HistoryEntry[];
@@ -174,6 +176,7 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps, run: Run = 
         menu: ctx.menu,
         demo: ctx.demo,
         demoChargeCents: ctx.demoChargeCents,
+        tone: ctx.restaurant.tone,
       }),
       // Tools and this prompt are the same for every customer of the day, so they cache.
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
@@ -199,6 +202,11 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps, run: Run = 
 /** History as model messages: non-empty, starting at the first customer message. */
 export function toModelMessages(history: HistoryEntry[]): ModelMessage[] {
   const messages = history.flatMap((m): ModelMessage[] => {
+    // A system notice is not an assistant turn: the model was apologizing for texts it never wrote.
+    if (m.automatic) {
+      if (!m.text.trim()) return [];
+      return [{ role: "user", content: `${SYSTEM_NOTICE_PREFIX} ${m.text}` }];
+    }
     if (m.messages?.length) return m.messages;
     if (!m.text.trim()) return [];
     if (m.role === "assistant") return [{ role: "assistant", content: m.text }];

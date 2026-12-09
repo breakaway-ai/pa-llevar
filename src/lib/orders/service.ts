@@ -2,13 +2,14 @@ import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
 import { businessDay } from "@/lib/domain/time";
 import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
-import type { sendImage, sendText } from "@/lib/whatsapp/client";
+import { renderCodiQr } from "@/lib/pey/qr-image";
+import { WhatsAppError, type sendImageBytes, type sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
 
 export type OrdersDeps = {
   repo: OrdersRepo;
   pey: { createPush: typeof createPush; createQr: typeof createQr; getTransaction: typeof getTransaction };
-  wa: { sendText: typeof sendText; sendImage: typeof sendImage };
+  wa: { sendText: typeof sendText; sendImageBytes: typeof sendImageBytes };
   /** When set, every charge is for this amount instead of the order total (demo mode). */
   demoChargeCents?: number;
   now?: () => Date;
@@ -41,7 +42,20 @@ export type QrResult =
   | { status: "sent"; orderNumber: number }
   | { status: "no_order" }
   | { status: "stale" }
-  | { status: "pey_error"; type: string };
+  | { status: "pey_error"; type: string }
+  /** pey devolvió el cobro, pero WhatsApp no aceptó la imagen. */
+  | { status: "send_error" };
+
+const PNG_SIGNATURE = "89504e470d0a1a0a";
+
+/** pey a veces manda el PNG con un prefijo data-url o con saltos de línea. Si no es un PNG, WhatsApp lo acepta y no lo muestra. */
+function qrPng(raw: string): Buffer | null {
+  const cleaned = raw.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "").replace(/\s/g, "");
+  if (!cleaned) return null;
+  const png = Buffer.from(cleaned, "base64");
+  if (png.subarray(0, 8).toString("hex") !== PNG_SIGNATURE) return null;
+  return png;
+}
 
 const MAX_QTY = 50;
 const NOTE_MAX = 200;
@@ -73,13 +87,13 @@ export function createOrdersService(deps: OrdersDeps) {
   async function notify(
     restaurant: Restaurant,
     customer: Customer,
-    message: { kind: "text"; body: string } | { kind: "image"; url: string; caption: string },
+    message: { kind: "text"; body: string } | { kind: "image"; png: Buffer; caption: string },
   ): Promise<void> {
     if (!restaurant.waPhoneNumberId) throw new Error(`El restaurante ${restaurant.id} no tiene número de WhatsApp`);
     const { waMessageId } =
       message.kind === "text"
         ? await wa.sendText(restaurant.waPhoneNumberId, customer.waId, message.body)
-        : await wa.sendImage(restaurant.waPhoneNumberId, customer.waId, message.url, message.caption);
+        : await wa.sendImageBytes(restaurant.waPhoneNumberId, customer.waId, message.png, message.caption);
     await repo.saveOutbound({
       restaurantId: restaurant.id,
       customerId: customer.id,
@@ -229,7 +243,10 @@ export function createOrdersService(deps: OrdersDeps) {
       await reclaim(draft.id);
     } catch (err) {
       await repo.moveOrder(draft.id, ["awaiting_payment"], "draft");
-      if (err instanceof PeyError) return { status: "pey_error", type: err.type };
+      if (err instanceof PeyError) {
+        console.error(`[orders] cobro push del pedido ${draft.id} rechazado: ${err.status} ${err.type}: ${err.message}`);
+        return { status: "pey_error", type: err.type };
+      }
       throw err;
     }
     return { status: "charged", orderNumber: draft.number, chargedCents: amountCents };
@@ -262,8 +279,9 @@ export function createOrdersService(deps: OrdersDeps) {
         metadata: { orderId: order.id, restaurantId: restaurant.id },
         ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
       });
-      if (!qr.qrImageBase64) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó la imagen del QR");
-      const charge = await repo.createCharge({
+      const png = (await renderCodiQr(qr.qrString)) ?? (qr.qrImageBase64 ? qrPng(qr.qrImageBase64) : null);
+      if (!png) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó un PNG del QR");
+      await repo.createCharge({
         orderId: order.id,
         kind: "qr",
         transactionId: null,
@@ -272,17 +290,25 @@ export function createOrdersService(deps: OrdersDeps) {
         expiresAt: expiry(),
       });
       if (claimed) await reclaim(order.id);
-      const url = await repo.uploadQr(charge.id, Buffer.from(qr.qrImageBase64, "base64"));
       await notify(restaurant, customer, {
         kind: "image",
-        url,
+        png,
         caption: `Escanea este código con la app de tu banco (opción CoDi) para pagar ${amountText(amountCents, order)} de tu pedido #${order.number}. Vence en 6 minutos.`,
       });
     } catch (err) {
       if (claimed && !(await repo.hasPendingCharge(order.id))) {
         await repo.moveOrder(order.id, ["awaiting_payment"], "draft");
       }
-      if (err instanceof PeyError) return { status: "pey_error", type: err.type };
+      if (err instanceof PeyError) {
+        console.error(`[orders] QR del pedido ${order.id} rechazado: ${err.status} ${err.type}: ${err.message}`);
+        return { status: "pey_error", type: err.type };
+      }
+      if (err instanceof WhatsAppError) {
+        console.error(
+          `[orders] WhatsApp rechazó la imagen del QR del pedido ${order.id}: ${err.status} ${err.code ?? "-"}: ${err.message}`,
+        );
+        return { status: "send_error" };
+      }
       throw err;
     }
     return { status: "sent", orderNumber: order.number };
@@ -301,7 +327,12 @@ export function createOrdersService(deps: OrdersDeps) {
     if (!charge) throw new Error(`Cobro ${chargeId} no existe`);
     const paidAt = now();
     // Money that lands after the charge expired still pays the order.
-    const changed = await repo.moveOrder(charge.orderId, ["draft", "awaiting_payment", "expired"], "paid", paidAt);
+    const changed = await repo.moveOrder(
+      charge.orderId,
+      ["draft", "on_account", "awaiting_payment", "expired"],
+      "paid",
+      paidAt,
+    );
     if (changed) await confirmToCustomer(charge);
     await repo.setChargeStatus(charge.id, "paid", paidAt);
     return changed ? "paid" : "already_paid";

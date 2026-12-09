@@ -281,6 +281,25 @@ describe("runAgent", () => {
     });
   });
 
+  it("shows a system notice as a notice, not as the bot's own reply", async () => {
+    const { model, calls } = scripted(text("De nada"));
+    await runAgent(
+      {
+        ...ctx,
+        history: [
+          { role: "user", text: "sí" },
+          { role: "assistant", text: "✅ Pago recibido por $0.01.", automatic: true },
+          { role: "user", text: "gracias" },
+        ],
+      },
+      { model, orders: fakeOrders() },
+    );
+    expect(turns(calls[0])[1]).toEqual({
+      role: "user",
+      content: [{ type: "text", text: "[Aviso automático del sistema]: ✅ Pago recibido por $0.01." }],
+    });
+  });
+
   it("starts the conversation at the first customer message and skips empty ones", async () => {
     const { model, calls } = scripted(text("Hola"));
     await runAgent(

@@ -17,6 +17,7 @@ export function handleInbound(msg: InboundMessage): Promise<void> {
     reconcileExpired: (restaurantId) => orders().reconcileExpired(restaurantId),
     // A plain "provider/model" string goes through AI Gateway, the AI SDK's default provider.
     runAgent: async (ctx) => runAgent(ctx, { model: await requireAiModel(), orders: orders() }),
+    requestQr: (ids) => orders().requestQr(ids),
     wa: { sendText: sendTextForRestaurant, sendImage: sendImageForRestaurant },
     demo: env.DEMO_CHARGE_CENTS !== undefined,
     demoChargeCents: env.DEMO_CHARGE_CENTS,
