@@ -28,7 +28,11 @@ export default async function MenuPage() {
         badge={badge ? <span className={`badge ${badge.tone}`}>{badge.label}</span> : undefined}
         lede="Una foto del pizarrón basta, o escríbelo a mano. Revisas nombres y precios, y publicas para que ya puedan pedir."
       />
-      <PhotoUpload hasMenu={Boolean(editable)} canStartBlank={!editable || (editable.menu.status === "published" && !liveToday)} />
+      <PhotoUpload
+        hasMenu={Boolean(editable)}
+        canStartBlank={!editable || (editable.menu.status === "published" && !liveToday)}
+        imageUrl={editable?.menu.imageUrl ?? null}
+      />
       {editable ? (
         <MenuEditor
           menuId={editable.menu.id}
@@ -46,7 +50,7 @@ export default async function MenuPage() {
       ) : (
         <EmptyState title="Hoy todavía no hay menú" icon={<IconCamera className="size-7" />}>
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Cargar foto usa el pizarrón de ejemplo. También puedes elegir otra foto, o escribir los platillos a mano.</li>
+            <li>La foto de arriba es de ejemplo. Cargar foto lee ese pizarrón, o elige otra.</li>
             <li>Revisa que los nombres y los precios estén bien.</li>
             <li>Publica. A partir de ahí tus clientes ya pueden pedir.</li>
           </ol>

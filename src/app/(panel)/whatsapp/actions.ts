@@ -47,6 +47,11 @@ export async function completeEmbeddedSignup(input: {
   phoneNumberId?: string;
 }): Promise<ConnectResult> {
   const { restaurant } = await requireRestaurant();
+  const supabase = await serverDb();
+  const { data } = await supabase.auth.getUser();
+  if (isDemoAccount(data.user?.email)) {
+    return { ok: false, error: "En la cuenta de demostración el WhatsApp se queda como está." };
+  }
   if (!input.code) return { ok: false, error: "Faltó el código de Meta. Intenta conectar de nuevo." };
 
   let config: ReturnType<typeof requireMetaSignup>;

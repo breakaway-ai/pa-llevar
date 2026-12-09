@@ -22,7 +22,15 @@ async function shrink(file: File): Promise<Blob> {
   );
 }
 
-export function PhotoUpload({ hasMenu, canStartBlank }: { hasMenu: boolean; canStartBlank: boolean }) {
+export function PhotoUpload({
+  hasMenu,
+  canStartBlank,
+  imageUrl,
+}: {
+  hasMenu: boolean;
+  canStartBlank: boolean;
+  imageUrl: string | null;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const [starting, startBlankTransition] = useTransition();
@@ -78,26 +86,35 @@ export function PhotoUpload({ hasMenu, canStartBlank }: { hasMenu: boolean; canS
     });
   }
 
+  const preview = imageUrl || SAMPLE_MENU;
+
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      <div className="card w-full max-w-md overflow-hidden">
+        <img src={preview} alt="Pizarrón de ejemplo, Fonda Doña Lupe, menú del día" className="block w-full" />
+      </div>
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={onChange} />
+      {hasMenu ? null : (
+        <button
+          type="button"
+          disabled={pending || starting}
+          aria-busy={pending}
+          onClick={loadSample}
+          className="btn btn-primary btn-lg w-full sm:w-auto sm:self-start"
+        >
+          <IconCamera className="size-6" />
+          {pending ? "Leyendo el menú…" : "Cargar foto"}
+        </button>
+      )}
       <button
         type="button"
         disabled={pending || starting}
-        aria-busy={pending}
-        onClick={loadSample}
-        className="btn btn-primary btn-lg w-full sm:w-auto sm:self-start"
-      >
-        <IconCamera className="size-6" />
-        {pending ? "Leyendo el menú…" : "Cargar foto"}
-      </button>
-      <button
-        type="button"
-        disabled={pending || starting}
+        aria-busy={hasMenu ? pending : undefined}
         onClick={() => input.current?.click()}
-        className="text-link min-h-11 self-start text-sm"
+        className={hasMenu ? "btn btn-secondary btn-lg w-full sm:w-auto sm:self-start" : "text-link min-h-11 self-start text-sm"}
       >
-        {hasMenu ? "Subir otra foto" : "Elegir otra foto"}
+        {hasMenu ? <IconCamera className="size-6" /> : null}
+        {pending && hasMenu ? "Leyendo el menú…" : hasMenu ? "Subir otra foto" : "Elegir otra foto"}
       </button>
       {canStartBlank ? (
         <button

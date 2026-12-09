@@ -56,7 +56,7 @@ export default async function WhatsAppPage({ searchParams }: PageProps<"/whatsap
               Desde <time dateTime={status.connectedAt}>{formatTime(status.connectedAt)}</time>
             </p>
           ) : null}
-          <p className="text-sm text-cacao-suave">Cuenta {status.wabaId}</p>
+          {demo ? null : <p className="text-sm text-cacao-suave">Cuenta {status.wabaId}</p>}
           {status.webhookAt ? (
             <p className="text-sm font-bold text-cilantro">Webhook de esta cuenta registrado.</p>
           ) : (
@@ -71,14 +71,14 @@ export default async function WhatsAppPage({ searchParams }: PageProps<"/whatsap
         </EmptyState>
       )}
 
-      {config ? (
+      {config && !(demo && connected) ? (
         <ConnectWhatsApp
           appId={config.appId}
           configId={config.configId}
           graphVersion={config.graphVersion || whatsAppGraphVersion()}
           connected={connected}
         />
-      ) : (
+      ) : config ? null : (
         <section className="notice p-4">
           <p className="font-extrabold">Faltan variables para conectar un número:</p>
           <ul className="mt-2 list-disc pl-5">
@@ -91,11 +91,6 @@ export default async function WhatsAppPage({ searchParams }: PageProps<"/whatsap
         </section>
       )}
 
-      {connected && demo ? (
-        <p className="text-sm leading-relaxed text-cacao-suave">
-          Esta es la cuenta de demostración. El WhatsApp se queda conectado para que cualquiera pueda pedir.
-        </p>
-      ) : null}
       {connected && !demo ? <DisconnectWhatsApp /> : null}
 
       {connected && !status.webhookAt ? <RetryWebhook /> : null}
