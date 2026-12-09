@@ -170,7 +170,7 @@ function withoutSecret(text: string, secret: string): string {
 }
 
 /**
- * Drops this fonda’s WhatsApp link unsubscribe the WABA,
+ * Drops this fonda’s WhatsApp link: unsubscribe the WABA,
  * then delete the token and the number. Chats and orders stay. The phone is
  * not deregistered, and the app-level webhook is not touched. A Meta failure
  * still clears the local link so the number is not stuck.
