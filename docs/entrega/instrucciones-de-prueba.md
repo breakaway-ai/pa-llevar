@@ -11,9 +11,9 @@ Tiempo estimado: 5 minutos. Costo: un centavo por pedido (modo demostración).
 Datos de acceso:
 
 - Demo pública: https://pa-llevar-five.vercel.app
-- WhatsApp del bot: [número entregado solo al jurado] (https://wa.me/[número entregado solo al jurado])
+- WhatsApp del bot: el número se entrega al enviar el proyecto, solo para el jurado.
 - Panel: https://pa-llevar-five.vercel.app/login
-- Usuario y contraseña de prueba: se entregan en el campo de instrucciones al enviar el proyecto. No están en este repositorio.
+- Usuario y contraseña de prueba: se entregan al enviar el proyecto, solo para el jurado. No están en este repositorio.
 
 ## 1. Abre el panel (la vista de la fonda)
 

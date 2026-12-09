@@ -19,14 +19,13 @@ La entrada al panel es correo y contraseña. Cada fonda puede conectar su propio
 
 ## Entrega del Hackatón México 2026
 
-Todo lo de la entrega está enlazado desde aquí. El usuario y la contraseña de prueba no están en este repositorio: se entregan al enviar el proyecto.
+Todo lo de la entrega está enlazado desde aquí. El número de WhatsApp del bot, el usuario y la contraseña de prueba no están en este repositorio: se entregan al enviar el proyecto, solo para el jurado.
 
 | Qué | Dónde |
 | --- | --- |
 | Demo pública | https://pa-llevar-five.vercel.app |
 | Panel de la fonda | https://pa-llevar-five.vercel.app/login |
 | Video de demostración | [Pa llevar.mp4 en Google Drive](https://drive.google.com/file/d/1R4GKVz1qAjJYQvGp2rJ4kTpvSGBIgNnO/view?usp=sharing) |
-| WhatsApp del bot | [número entregado solo al jurado] ([abrir chat](https://wa.me/[número entregado solo al jurado])) |
 | Descripción del proyecto | [docs/entrega/descripcion.md](docs/entrega/descripcion.md) |
 | Instrucciones para probarlo | [docs/entrega/instrucciones-de-prueba.md](docs/entrega/instrucciones-de-prueba.md) |
 | Componentes previos y de terceros | [docs/entrega/componentes.md](docs/entrega/componentes.md) |
