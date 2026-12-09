@@ -156,3 +156,7 @@ npx tsx --env-file=.env.local scripts/smoke-charge.ts 5512345678
 <p align="center">
   <img src="docs/readme/jarritos.png" alt="Jarritos de agua fresca." width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/readme/papel-abajo.png" alt="Guirnalda de papel picado." width="100%">
+</p>
