@@ -1,7 +1,7 @@
 import type { sendImage, sendText } from "@/lib/whatsapp/client";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
 import type { ModelMessage } from "ai";
-import type { AgentContext, AgentReply, CustomerOrder, MenuForBot } from "./agent";
+import { SupersededError, type AgentContext, type AgentReply, type CustomerOrder, type MenuForBot } from "./agent";
 
 export const ONLY_TEXT_REPLY = "Por ahora solo puedo leer mensajes de texto. Escríbeme tu pedido y con gusto lo tomo.";
 export const NO_MENU_REPLY = "Hola, el menú de hoy todavía no está listo. Escríbenos en un ratito.";
@@ -22,7 +22,7 @@ export type BotRepo = {
   } | null>;
   /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
   countRecentInbound(customerId: string, since: Date, exceptWaMessageId: string): Promise<number>;
-  /** Whether no newer message from the customer has been stored after this one. */
+  /** Whether no newer text from the customer has been stored after this one. */
   isLatestInbound(customerId: string, waMessageId: string): Promise<boolean>;
   /** The last `limit` messages of the conversation, oldest first. */
   history(customerId: string, limit: number): Promise<AgentContext["history"]>;
@@ -103,6 +103,19 @@ export function createInboundHandler(deps: BotDeps) {
       }
     }
 
+    // The customer may write again, or the owner step in, while the model is thinking.
+    // ponytail: checked, not locked. A message landing in the instant between the last check and
+    // the send still gets two answers; a lock per customer in the database would close that.
+    const superseded = async () => {
+      try {
+        if (await repo.isPaused(customerId, now())) return true;
+        return !(await repo.isLatestInbound(customerId, msg.waMessageId));
+      } catch (err) {
+        console.error("[bot] no se pudo revisar si la respuesta sigue vigente", err);
+        return false; // Better to answer twice than not at all.
+      }
+    };
+
     let reply: string;
     let turn: ModelMessage[] | undefined;
     try {
@@ -122,9 +135,12 @@ export function createInboundHandler(deps: BotDeps) {
         now: now(),
         demo: deps.demo,
         demoChargeCents: deps.demoChargeCents,
+        superseded,
       }));
     } catch (err) {
+      if (err instanceof SupersededError) return;
       console.error(`[bot] el agente falló con el mensaje ${msg.waMessageId}`, err);
+      if (await superseded()) return;
       reply = ERROR_REPLY;
     }
     await say(reply, turn);

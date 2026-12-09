@@ -120,6 +120,9 @@ export function createOrdersService(deps: OrdersDeps) {
     });
   }
 
+  /** A draft nobody confirmed on the day it was started. */
+  const leftFromAnotherDay = (draft: Order) => businessDay(draft.createdAt) !== businessDay(now());
+
   /**
    * Creates or replaces the customer's draft. Prices always come from today's
    * published menu, never from the caller. Service and table are kept from the
@@ -155,14 +158,25 @@ export function createOrdersService(deps: OrdersDeps) {
     }
     if (errors.length > 0 || !menu) return { ok: false, errors };
 
+    const found = await repo.findOrder(p.restaurantId, p.customerId, "draft");
     const draft =
-      (await repo.findOrder(p.restaurantId, p.customerId, "draft")) ??
+      found ??
       (await repo.createDraft({ restaurantId: p.restaurantId, customerId: p.customerId, menuId: menu.menuId }));
 
-    const service = p.service ?? draft.service;
-    const table = resolveTable(service, p.tableLabel, draft.tableLabel, restaurant.tableCount);
+    // Nothing the customer said on another day counts for this order, and its date has to be
+    // today's or the kitchen's board, which lists today's orders, would never show it.
+    const restart = found !== null && leftFromAnotherDay(found);
+    const service = p.service ?? (restart ? null : draft.service);
+    const table = resolveTable(service, p.tableLabel, restart ? null : draft.tableLabel, restaurant.tableCount);
     const totalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.qty, 0);
-    await repo.saveDraft(draft.id, { menuId: menu.menuId, service, tableLabel: table.label, totalCents, lines });
+    await repo.saveDraft(draft.id, {
+      menuId: menu.menuId,
+      service,
+      tableLabel: table.label,
+      totalCents,
+      lines,
+      ...(restart ? { createdAt: now() } : {}),
+    });
 
     return {
       ok: true,
@@ -191,6 +205,8 @@ export function createOrdersService(deps: OrdersDeps) {
    * dish that was removed, sold out or repriced after the total was quoted.
    */
   async function stale(draft: Order): Promise<boolean> {
+    // A menu can be published again on another day and keep its id.
+    if (leftFromAnotherDay(draft)) return true;
     const menu = await repo.currentMenu(draft.restaurantId, businessDay(now()));
     if (!menu || menu.menuId !== draft.menuId) return true;
     const dishes = new Map(menu.dishes.map((d) => [d.id, d]));

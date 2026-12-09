@@ -58,6 +58,8 @@ export function supabaseBotRepo(): BotRepo {
         .select("wa_message_id")
         .eq("customer_id", customerId)
         .eq("direction", "in")
+        // An audio or a sticker gets its own canned answer and never takes over a written order.
+        .eq("kind", "text")
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();

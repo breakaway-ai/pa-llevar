@@ -16,6 +16,7 @@ const foreignIds = { restaurantId: R, customerId: "cust-foreign" };
 function setup(opts: { demoChargeCents?: number } = {}) {
   let now = new Date("2026-12-05T19:00:00Z");
   const store = memoryOrdersRepo({
+    now: () => now,
     restaurants: [{ id: R, name: "Fonda Doña Mary", waPhoneNumberId: "PNID1", bankAccountId: null }],
     customers: [
       { id: "cust-ana", waId: "5215512345678", phone10: "5512345678" },
@@ -188,6 +189,49 @@ describe("setDraft", () => {
     await fullOrder(s);
     await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "llevar" });
     expect(s.store.orders[0]).toMatchObject({ service: "llevar", tableLabel: null });
+  });
+});
+
+describe("a draft left from another day", () => {
+  const DAY = 24 * 60 * 60;
+  /** Yesterday's draft, with the same menu published again today. */
+  async function nextDay() {
+    const s = setup();
+    await fullOrder(s);
+    s.advance(DAY);
+    const { menuId, dishes } = (await s.store.repo.currentMenu(R, "2026-12-05"))!;
+    s.store.menus.push({ restaurantId: R, businessDay: "2026-12-06", menuId, dishes });
+    return s;
+  }
+
+  it("starts over: asks mesa or llevar again and dates the order today", async () => {
+    const s = await nextDay();
+    const r = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }] });
+    expect(r).toMatchObject({ ok: true, totalCents: 6000, missing: ["service"] });
+    expect(s.store.orders).toHaveLength(1);
+    expect(s.store.orders[0]).toMatchObject({ service: null, tableLabel: null });
+    expect(businessDay(s.store.orders[0].createdAt)).toBe("2026-12-06");
+  });
+
+  it("does not bring back yesterday's table", async () => {
+    const s = await nextDay();
+    const r = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "mesa" });
+    expect(r).toMatchObject({ ok: true, missing: ["table"] });
+  });
+
+  it("keeps what the customer answers today", async () => {
+    const s = await nextDay();
+    await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 1 }], service: "llevar" });
+    const r = await s.setDraft({ ...ids, items: [{ dishId: torta, qty: 2 }] });
+    expect(r).toMatchObject({ ok: true, missing: [] });
+    expect((await s.confirmAndCharge(ids)).status).toBe("charged");
+  });
+
+  it("is not charged as it was, by push or by QR", async () => {
+    const s = await nextDay();
+    expect(await s.confirmAndCharge(ids)).toEqual({ status: "stale" });
+    expect(await s.requestQr(ids)).toEqual({ status: "stale" });
+    expect(s.pey.createPush).not.toHaveBeenCalled();
   });
 });
 

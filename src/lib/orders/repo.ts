@@ -26,6 +26,7 @@ export type Order = {
   tableLabel: string | null;
   status: OrderStatus;
   totalCents: number;
+  createdAt: Date;
 };
 
 export type OrderLine = {
@@ -64,6 +65,8 @@ export type OrdersRepo = {
       tableLabel: string | null;
       totalCents: number;
       lines: OrderLine[];
+      /** Restarts the order's date, for a draft picked up on a later day. */
+      createdAt?: Date;
     },
   ): Promise<void>;
   getLines(orderId: string): Promise<OrderLine[]>;

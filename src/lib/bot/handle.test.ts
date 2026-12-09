@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
-import type { MenuForBot } from "./agent";
+import { SupersededError, type MenuForBot } from "./agent";
 import { createInboundHandler, type BotDeps, type BotRepo } from "./handle";
 
 const menu: MenuForBot = {
@@ -166,6 +166,39 @@ describe("handleInbound", () => {
     const s = setup({ latest: false, recentInbound: 1 });
     await s.handle(msg());
     expect(s.deps.runAgent).not.toHaveBeenCalled();
+    expect(s.sent).toEqual([]);
+  });
+
+  it("tells the agent when a newer message or the owner got ahead of it", async () => {
+    const s = setup({ recentInbound: 1 });
+    await s.handle(msg());
+    const superseded = s.deps.runAgent.mock.calls[0][0].superseded!;
+    expect(await superseded()).toBe(false);
+    vi.mocked(s.repo.isLatestInbound).mockResolvedValueOnce(false);
+    expect(await superseded()).toBe(true);
+    vi.mocked(s.repo.isPaused).mockResolvedValueOnce(true);
+    expect(await superseded()).toBe(true);
+
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(s.repo.isPaused).mockRejectedValueOnce(new Error("db down"));
+    expect(await superseded()).toBe(false);
+    error.mockRestore();
+  });
+
+  it("says nothing when the answer was superseded", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockRejectedValueOnce(new SupersededError());
+    await s.handle(msg());
+    expect(s.sent).toEqual([]);
+  });
+
+  it("does not apologise for a failed answer the customer is no longer waiting for", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockImplementationOnce(async () => {
+      vi.mocked(s.repo.isLatestInbound).mockResolvedValue(false);
+      throw new Error("llm down");
+    });
+    await s.handle(msg());
     expect(s.sent).toEqual([]);
   });
 

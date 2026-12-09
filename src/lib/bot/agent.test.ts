@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
-import { runAgent, type AgentContext, type AgentOrders } from "./agent";
+import { runAgent, SupersededError, type AgentContext, type AgentOrders } from "./agent";
 
 type Generate = Awaited<ReturnType<MockLanguageModelV4["doGenerate"]>>;
 type Call = MockLanguageModelV4["doGenerateCalls"][number];
@@ -157,6 +157,50 @@ describe("runAgent", () => {
     expect(lastToolResult(calls[1]).output).toEqual({
       type: "json",
       value: { status: "charged", orderNumber: 7, chargedCents: 12000 },
+    });
+  });
+
+  describe("when the customer writes again or the owner steps in", () => {
+    /** Superseded from the nth check on. There is one before each tool, one after it and one at the end. */
+    const from = (n: number) => {
+      let checks = 0;
+      return async () => ++checks >= n;
+    };
+    const set = toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }] });
+
+    it("drops the answer", async () => {
+      const { model } = scripted(text("¿Qué te sirvo?"));
+      await expect(runAgent({ ...ctx, superseded: from(1) }, { model, orders: fakeOrders() })).rejects.toThrow(
+        SupersededError,
+      );
+    });
+
+    it("neither saves nor charges, and stops calling the model", async () => {
+      for (const call of [set, toolCall("confirm_and_charge", {}), toolCall("send_qr", {})]) {
+        const orders = fakeOrders();
+        const { model, calls } = scripted(call, text("Listo"));
+        await expect(runAgent({ ...ctx, superseded: from(1) }, { model, orders })).rejects.toThrow(SupersededError);
+        expect(orders.setDraft).not.toHaveBeenCalled();
+        expect(orders.confirmAndCharge).not.toHaveBeenCalled();
+        expect(orders.requestQr).not.toHaveBeenCalled();
+        expect(calls).toHaveLength(1);
+      }
+    });
+
+    it("stops between two tools", async () => {
+      const orders = fakeOrders();
+      const { model } = scripted(set, toolCall("confirm_and_charge", {}), text("Listo"));
+      await expect(runAgent({ ...ctx, superseded: from(3) }, { model, orders })).rejects.toThrow(SupersededError);
+      expect(orders.setDraft).toHaveBeenCalledTimes(1);
+      expect(orders.confirmAndCharge).not.toHaveBeenCalled();
+    });
+
+    it("still tells the customer about a charge that already went out", async () => {
+      for (const name of ["confirm_and_charge", "send_qr"]) {
+        const { model } = scripted(toolCall(name, {}), text("Autorízalo en tu banco."));
+        const { reply } = await runAgent({ ...ctx, superseded: from(2) }, { model, orders: fakeOrders() });
+        expect(reply).toBe("Autorízalo en tu banco.");
+      }
     });
   });
 

@@ -20,6 +20,7 @@ function toOrder(row: OrderRow): Order {
     tableLabel: row.table_label,
     status: row.status,
     totalCents: row.total_cents,
+    createdAt: new Date(row.created_at),
   };
 }
 
@@ -139,6 +140,7 @@ export function supabaseOrdersRepo(): OrdersRepo {
           service: p.service,
           table_label: p.tableLabel,
           total_cents: p.totalCents,
+          ...(p.createdAt ? { created_at: p.createdAt.toISOString() } : {}),
         })
         .eq("id", orderId)
         .eq("status", "draft");
