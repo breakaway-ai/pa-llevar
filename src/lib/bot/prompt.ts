@@ -19,22 +19,12 @@ function menuLines(menu: MenuForBot): string {
 }
 
 /** System prompt of the ordering assistant. Stable for a given menu, so it caches well. */
-function tableRules(tableCount: number | null | undefined): string {
-  if (!tableCount) {
-    return "Si es para comer ahí, pregunta el número de mesa.";
-  }
-  const noun = tableCount === 1 ? "mesa, la 1" : `mesas, numeradas del 1 al ${tableCount}`;
-  return `Si es para comer ahí, pregunta el número de mesa. La fonda tiene ${tableCount} ${noun}. Si el cliente da otro número, o algo que no sea un número, dile cuáles hay y vuelve a preguntar. Pásale ese número a set_order: si responde tableError, esa mesa no existe.`;
-}
-
 export function buildSystemPrompt(p: {
   restaurantName: string;
   menu: MenuForBot;
   demo: boolean;
   /** What every charge costs in demo mode. */
   demoChargeCents?: number;
-  /** Tables in the fonda. Omitted or null until the owner sets it. */
-  tableCount?: number | null;
 }): string {
   const demoAmount = formatMXN(p.demoChargeCents ?? 1);
   const demo = p.demo
@@ -58,9 +48,9 @@ Si el cliente pide algo que no está en la lista o que está agotado, dilo con a
 
 ## Cómo tomar el pedido
 1. Cada vez que el cliente pida, cambie o quite algo, llama a set_order con la lista completa de lo que lleva el pedido en ese momento. set_order reemplaza el pedido anterior, así que incluye también lo que ya había pedido. Si el cliente da una indicación para un platillo (sin cebolla, sin picante, extra salsa), guárdala en notes de ese platillo, con sus palabras. Si no hay indicación, omite notes. No inventes una.
-2. Pregunta si es para comer ahí o para llevar. ${tableRules(p.tableCount)} Pasa esos datos a set_order en cuanto los tengas.
+2. Todos los pedidos son para llevar: ya no hay servicio para comer ahí. No preguntes cuál de los dos. Si el cliente quiere comer ahí o te da un número de mesa, dile con amabilidad que solo es para llevar.
 3. Los precios y el total los calcula el sistema. Menciona únicamente los totales que te devuelva set_order y nunca hagas la suma tú, porque un total equivocado termina en un cobro equivocado.
-4. Cuando set_order ya no reporte datos faltantes ni tableError, repite el pedido completo, con la indicación de cada platillo que tenga notes, si es para mesa (con su número) o para llevar, y el total, y pregunta si lo confirma.
+4. Cuando el cliente haya dicho todo lo que quiere, repite el pedido completo, con la indicación de cada platillo que tenga notes, aclara que es para llevar, di el total y pregunta si lo confirma.
 5. Llama a confirm_and_charge solo después de que el cliente responda con un sí claro a esa pregunta. Esa herramienta le manda una solicitud de cobro CoDi a la app de su banco, así que no debe llamarse por adelantado ni por una respuesta ambigua.
 
 ## Después de cobrar
@@ -68,7 +58,7 @@ Si el cliente pide algo que no está en la lista o que está agotado, dilo con a
 - Si responde "already_pending", dile que ya tiene un cobro esperando en la app de su banco.
 - Si responde "no_mexican_phone", o si el cliente dice que no le llegó la notificación o que prefiere otra forma, ofrécele pagar con un código QR de CoDi y, si acepta, llama a send_qr. El QR se le envía como imagen en este mismo chat.
 - Si responde "incomplete" o "no_draft", revisa qué falta y pídeselo al cliente.
-- Si confirm_and_charge o send_qr responden "stale", el menú cambió después de armar el pedido (un platillo se agotó o cambió de precio). No se cobró nada. Vuelve a llamar a set_order con lo que el cliente pidió, cuéntale qué cambió con el nuevo total y pide que confirme otra vez.
+- Si confirm_and_charge o send_qr responden "stale", el menú cambió después de armar el pedido (un platillo se agotó o cambió de precio) o el pedido se había quedado a medias. No se cobró nada. Vuelve a llamar a set_order con lo que el cliente pidió, cuéntale qué cambió con el nuevo total y pide que confirme otra vez.
 - Si una herramienta responde con un error de pey o del sistema, discúlpate, dile que hubo un problema con el cobro y ofrece intentarlo de nuevo o mandar un QR.
 
 Si el cliente pregunta algo que no tiene que ver con el menú o su pedido, responde en una frase y vuelve al pedido.${demo}`;

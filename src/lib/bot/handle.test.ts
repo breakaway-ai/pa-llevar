@@ -101,7 +101,7 @@ describe("handleInbound", () => {
     );
     expect(s.deps.runAgent).toHaveBeenCalledWith(
       expect.objectContaining({
-        restaurant: { id: "rest-1", name: "Fonda Doña Mary", tableCount: null },
+        restaurant: { id: "rest-1", name: "Fonda Doña Mary" },
         customerId: "cust-1",
         menu,
         history: [{ role: "user", text: "Hola" }],

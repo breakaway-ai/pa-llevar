@@ -26,7 +26,7 @@ export type RestaurantRow = Base & {
   wa_connected_at: string | null;
   thank_on_delivery: boolean;
   google_review_url: string | null;
-  /** How many tables the fonda has. Null until the owner sets it in Ajustes. */
+  /** Unused: every order is to go. Kept because the column exists. */
   table_count: number | null;
 };
 export type WhatsAppCredentialRow = {

@@ -26,7 +26,7 @@ export type HistoryEntry = {
 };
 
 export type AgentContext = {
-  restaurant: { id: string; name: string; tableCount?: number | null };
+  restaurant: { id: string; name: string };
   customerId: string;
   menu: MenuForBot;
   history: HistoryEntry[];
@@ -104,7 +104,7 @@ export function orderTools(orders: AgentOrders, run: Run) {
   return {
     set_order: tool({
       description:
-        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, notas, el total y los datos que faltan. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo, y cuando diga si es para mesa o para llevar. Si responde tableError, esa mesa no existe.",
+        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, notas y el total. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo.",
       inputSchema: z.object({
         items: z
           .array(
@@ -118,24 +118,12 @@ export function orderTools(orders: AgentOrders, run: Run) {
             }),
           )
           .describe("Todos los platillos del pedido en este momento."),
-        service: z
-          .enum(["mesa", "llevar"])
-          .nullish()
-          .describe("mesa si come en la fonda, llevar si es para llevar. Omítelo si todavía no lo dice."),
-        table: z
-          .union([z.string(), z.number()])
-          .nullish()
-          .describe(
-            "Número de mesa, solo cuando service es mesa. Si la fonda tiene mesas configuradas, tiene que estar en ese rango.",
-          ),
       }),
       contextSchema: customerContext,
       execute: guarded("set_order", run, async (input: SetOrderInput, ids) => {
         const result = await orders.setDraft({
           ...ids,
           items: input.items.map((i) => ({ dishId: i.dish_id, qty: i.qty, notes: i.notes ?? undefined })),
-          service: input.service ?? undefined,
-          tableLabel: input.table == null ? undefined : String(input.table),
         });
         if (!result.ok) return result;
         // Amounts come formatted so the model quotes them instead of doing arithmetic.
@@ -173,8 +161,6 @@ export function orderTools(orders: AgentOrders, run: Run) {
 
 type SetOrderInput = {
   items: { dish_id: string; qty: number; notes?: string | null }[];
-  service?: "mesa" | "llevar" | null;
-  table?: string | number | null;
 };
 
 /** The ordering agent for one customer: Claude through AI Gateway, with the three order tools. */
@@ -188,7 +174,6 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps, run: Run = 
         menu: ctx.menu,
         demo: ctx.demo,
         demoChargeCents: ctx.demoChargeCents,
-        tableCount: ctx.restaurant.tableCount,
       }),
       // Tools and this prompt are the same for every customer of the day, so they cache.
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },

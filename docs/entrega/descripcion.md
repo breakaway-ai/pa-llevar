@@ -11,7 +11,7 @@ En una fonda, a la hora de la comida la misma persona cocina, sirve, contesta el
 Pa' llevar es un mesero y cajero con inteligencia artificial que vive en el WhatsApp de la fonda.
 
 1. **La dueña sube una foto del menú del día** (el pizarrón o la hoja escrita a mano). La IA lee platillos y precios, ella los corrige y publica.
-2. **El cliente pide como siempre**: "dos de chilaquiles verdes y un agua, para llevar". El bot entiende lenguaje natural, resuelve dudas del menú, arma el pedido, pregunta si es en mesa o para llevar y confirma el total.
+2. **El cliente pide como siempre**: "dos de chilaquiles verdes y un agua, para llevar". El bot entiende lenguaje natural, resuelve dudas del menú, arma el pedido para llevar y confirma el total.
 3. **El cliente paga con CoDi**. Al confirmar, le llega la solicitud de cobro a la app de su banco, directo a su número de celular. La autoriza y listo. Sin CLABE ni comprobante.
 4. **La cocina ve el pedido pagado**. En el panel, el pedido cambia a "Pagado" en tiempo real. El bot le confirma al cliente y le da su número de pedido.
 

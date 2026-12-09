@@ -53,7 +53,6 @@ export function supabaseOrdersRepo(): OrdersRepo {
             bankAccountId: data.pey_bank_account_id,
             thankOnDelivery: data.thank_on_delivery,
             googleReviewUrl: data.google_review_url,
-            tableCount: data.table_count,
           }
         : null;
     },

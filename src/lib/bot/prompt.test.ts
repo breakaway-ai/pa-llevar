@@ -27,11 +27,9 @@ it("tells the bot to store dish notes and to repeat them", () => {
   expect(prompt).toContain("sin cebolla");
 });
 
-it("tells the bot the table range only when the fonda set one", () => {
-  const open = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
-  expect(open).toContain("pregunta el número de mesa");
-  expect(open).not.toContain("del 1 al");
-  const limited = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false, tableCount: 8 });
-  expect(limited).toContain("del 1 al 8");
-  expect(limited).toContain("tableError");
+it("only takes orders to go and does not ask about tables", () => {
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
+  expect(prompt).toContain("Todos los pedidos son para llevar");
+  expect(prompt).not.toMatch(/pregunta (si es para comer|el número de mesa)/i);
+  expect(prompt).not.toContain("tableError");
 });

@@ -40,8 +40,6 @@ function fakeOrders() {
       orderId: "o1",
       lines: [{ name: "Torta de milanesa", qty: 2, subtotalCents: 12000, notes: "sin cebolla" }],
       totalCents: 12000,
-      missing: [],
-      tableCount: null,
     })),
     confirmAndCharge: vi.fn<AgentOrders["confirmAndCharge"]>(async () => ({
       status: "charged",
@@ -83,7 +81,7 @@ describe("runAgent", () => {
   it("runs set_order for this customer and returns the final text", async () => {
     const orders = fakeOrders();
     const { model, calls } = scripted(
-      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 2, notes: "sin cebolla" }], service: "llevar" }),
+      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 2, notes: "sin cebolla" }] }),
       text("Son 2 tortas para llevar, $120.00. ¿Confirmas?"),
     );
     const { reply } = await runAgent(ctx, { model, orders });
@@ -92,8 +90,6 @@ describe("runAgent", () => {
       restaurantId: "rest-1",
       customerId: "cust-1",
       items: [{ dishId: "dish-torta", qty: 2, notes: "sin cebolla" }],
-      service: "llevar",
-      tableLabel: undefined,
     });
     expect(calls).toHaveLength(2);
     const result = lastToolResult(calls[1]);
@@ -124,15 +120,6 @@ describe("runAgent", () => {
     expect(turns(calls[0])).toEqual([
       { role: "user", content: [{ type: "text", text: "Quiero dos tortas para llevar" }] },
     ]);
-  });
-
-  it("tells the model how many tables the fonda has", async () => {
-    const { model, calls } = scripted(text("¿En qué mesa?"));
-    await runAgent(
-      { ...ctx, restaurant: { ...ctx.restaurant, tableCount: 8 } },
-      { model, orders: fakeOrders() },
-    );
-    expect(system(calls[0])[0]).toContain("del 1 al 8");
   });
 
   it("mentions the demo charge amount only in demo mode", async () => {
@@ -224,16 +211,18 @@ describe("runAgent", () => {
     expect(orders.confirmAndCharge).not.toHaveBeenCalled();
   });
 
-  it("accepts null fields and a numeric table from the model", async () => {
+  it("accepts null notes, and ignores a table the model still sends", async () => {
     const orders = fakeOrders();
     const { model } = scripted(
       toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1, notes: null }], service: "mesa", table: 4 }),
       text("Listo"),
     );
     await runAgent(ctx, { model, orders });
-    expect(orders.setDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ items: [{ dishId: "dish-torta", qty: 1, notes: undefined }], service: "mesa", tableLabel: "4" }),
-    );
+    expect(orders.setDraft).toHaveBeenCalledWith({
+      restaurantId: "rest-1",
+      customerId: "cust-1",
+      items: [{ dishId: "dish-torta", qty: 1, notes: undefined }],
+    });
   });
 
   it("reports malformed tool input instead of calling the service", async () => {

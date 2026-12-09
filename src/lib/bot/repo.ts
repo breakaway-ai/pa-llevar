@@ -16,7 +16,7 @@ export function supabaseBotRepo(): BotRepo {
     async resolve(msg) {
       const restaurant = await db
         .from("restaurants")
-        .select("id, name, wa_phone_number_id, table_count")
+        .select("id, name, wa_phone_number_id")
         .eq("wa_phone_number_id", msg.phoneNumberId)
         .maybeSingle();
       if (restaurant.error) fail("No se pudo buscar el restaurante", restaurant.error);
@@ -34,7 +34,6 @@ export function supabaseBotRepo(): BotRepo {
           id: restaurant.data.id,
           name: restaurant.data.name,
           waPhoneNumberId: restaurant.data.wa_phone_number_id,
-          tableCount: restaurant.data.table_count,
         },
         customerId: customer.data.id,
       };

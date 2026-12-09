@@ -1,11 +1,9 @@
-import type { ServiceKind } from "@/lib/db/types";
 import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
 import { businessDay } from "@/lib/domain/time";
 import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getTransaction } from "@/lib/pey/client";
 import type { sendImage, sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
-import { validateTableLabel, type TableProblem } from "./table";
 
 export type OrdersDeps = {
   repo: OrdersRepo;
@@ -26,11 +24,6 @@ export type DraftResult =
       orderId: string;
       lines: { name: string; qty: number; subtotalCents: number; notes: string | null }[];
       totalCents: number;
-      missing: ("service" | "table")[];
-      /** Set when the table the customer gave is not one of the fonda's tables. */
-      tableError?: TableProblem;
-      /** How many tables the fonda has, or null when the owner has not set it. */
-      tableCount: number | null;
     }
   | { ok: false; errors: { dishId: string; reason: "not_on_menu" | "sold_out" | "bad_qty" }[] };
 
@@ -59,32 +52,8 @@ function cleanNote(notes: string | undefined): string | null {
   return text.slice(0, NOTE_MAX);
 }
 
-/**
- * Mesa keeps the previous table when this call does not send a new one.
- * An invalid number is not stored, so a later confirm cannot charge the wrong table.
- */
-function resolveTable(
-  service: ServiceKind | null,
-  requested: string | undefined,
-  previous: string | null,
-  tableCount: number | null | undefined,
-): { label: string | null; problem?: TableProblem } {
-  if (service !== "mesa") return { label: null };
-  const raw = requested === undefined || requested.trim() === "" ? previous : requested;
-  if (!raw?.trim()) return { label: null };
-  const check = validateTableLabel(raw, tableCount);
-  if (!check.ok) return { label: null, problem: check.problem };
-  return { label: check.label };
-}
-
 /** How long past its expiry a charge is kept open when pey cannot say whether it was paid. */
 const LOOKUP_GRACE_MS = 60 * 60 * 1000;
-
-function missingFor(service: ServiceKind | null, tableLabel: string | null): ("service" | "table")[] {
-  if (!service) return ["service"];
-  if (service === "mesa" && !tableLabel) return ["table"];
-  return [];
-}
 
 export function createOrdersService(deps: OrdersDeps) {
   const { repo, pey, wa } = deps;
@@ -125,17 +94,10 @@ export function createOrdersService(deps: OrdersDeps) {
 
   /**
    * Creates or replaces the customer's draft. Prices always come from today's
-   * published menu, never from the caller. Service and table are kept from the
-   * previous call when not given again.
+   * published menu, never from the caller. Every order is to go.
    */
-  async function setDraft(
-    p: Ids & { items: DraftItem[]; service?: ServiceKind; tableLabel?: string },
-  ): Promise<DraftResult> {
-    const [menu, restaurant] = await Promise.all([
-      repo.currentMenu(p.restaurantId, businessDay(now())),
-      repo.getRestaurant(p.restaurantId),
-    ]);
-    if (!restaurant) throw new Error(`Restaurante ${p.restaurantId} no existe`);
+  async function setDraft(p: Ids & { items: DraftItem[] }): Promise<DraftResult> {
+    const menu = await repo.currentMenu(p.restaurantId, businessDay(now()));
     const dishes = new Map((menu?.dishes ?? []).map((d) => [d.id, d]));
 
     const errors: Extract<DraftResult, { ok: false }>["errors"] = [];
@@ -158,24 +120,19 @@ export function createOrdersService(deps: OrdersDeps) {
     }
     if (errors.length > 0 || !menu) return { ok: false, errors };
 
-    const found = await repo.findOrder(p.restaurantId, p.customerId, "draft");
     const draft =
-      found ??
+      (await repo.findOrder(p.restaurantId, p.customerId, "draft")) ??
       (await repo.createDraft({ restaurantId: p.restaurantId, customerId: p.customerId, menuId: menu.menuId }));
 
-    // Nothing the customer said on another day counts for this order, and its date has to be
-    // today's or the kitchen's board, which lists today's orders, would never show it.
-    const restart = found !== null && leftFromAnotherDay(found);
-    const service = p.service ?? (restart ? null : draft.service);
-    const table = resolveTable(service, p.tableLabel, restart ? null : draft.tableLabel, restaurant.tableCount);
     const totalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.qty, 0);
     await repo.saveDraft(draft.id, {
       menuId: menu.menuId,
-      service,
-      tableLabel: table.label,
+      service: "llevar",
+      tableLabel: null,
       totalCents,
       lines,
-      ...(restart ? { createdAt: now() } : {}),
+      // The kitchen's board lists today's orders, so a draft from another day takes today's date.
+      ...(leftFromAnotherDay(draft) ? { createdAt: now() } : {}),
     });
 
     return {
@@ -188,25 +145,22 @@ export function createOrdersService(deps: OrdersDeps) {
         notes: l.notes,
       })),
       totalCents,
-      missing: missingFor(service, table.label),
-      ...(table.problem ? { tableError: table.problem } : {}),
-      tableCount: restaurant.tableCount ?? null,
     };
   }
 
   async function incomplete(draft: Order): Promise<string[]> {
-    const missing: string[] = missingFor(draft.service, draft.tableLabel);
-    if (draft.totalCents <= 0 || (await repo.getLines(draft.id)).length === 0) missing.unshift("items");
-    return missing;
+    return draft.totalCents <= 0 || (await repo.getLines(draft.id)).length === 0 ? ["items"] : [];
   }
 
   /**
-   * Whether the draft no longer matches today's menu: another day's menu, or a
-   * dish that was removed, sold out or repriced after the total was quoted.
+   * Whether the draft has to be quoted again: started on another day or to eat in, another
+   * day's menu, or a dish that was removed, sold out or repriced after the total was quoted.
    */
   async function stale(draft: Order): Promise<boolean> {
     // A menu can be published again on another day and keep its id.
     if (leftFromAnotherDay(draft)) return true;
+    // Put together while the fondas still took orders to eat in.
+    if (draft.service !== "llevar") return true;
     const menu = await repo.currentMenu(draft.restaurantId, businessDay(now()));
     if (!menu || menu.menuId !== draft.menuId) return true;
     const dishes = new Map(menu.dishes.map((d) => [d.id, d]));

@@ -19,26 +19,6 @@ export async function renameRestaurant(formData: FormData): Promise<RenameResult
   return { ok: true };
 }
 
-const MAX_TABLES = 200;
-
-/** Saves how many tables the fonda has. Empty clears the limit. */
-export async function saveTables(formData: FormData): Promise<RenameResult> {
-  const { restaurant } = await requireRestaurant();
-  const raw = String(formData.get("tableCount") ?? "").trim();
-  let tableCount: number | null = null;
-  if (raw) {
-    const n = Number(raw);
-    if (!Number.isInteger(n) || n < 1 || n > MAX_TABLES) {
-      return { ok: false, error: `Escribe un número de mesas entre 1 y ${MAX_TABLES}.` };
-    }
-    tableCount = n;
-  }
-  const { error } = await adminDb().from("restaurants").update({ table_count: tableCount }).eq("id", restaurant.id);
-  if (error) return { ok: false, error: "No se pudo guardar. Intenta de nuevo." };
-  revalidatePath("/ajustes");
-  return { ok: true };
-}
-
 /** Saves the thank-you after delivery and the Google review link (optional, https only). */
 export async function saveThanks(formData: FormData): Promise<RenameResult> {
   const { restaurant } = await requireRestaurant();
