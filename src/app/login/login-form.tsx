@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { IconEye, IconEyeOff } from "@/components/icons";
 import { browserDb } from "@/lib/db/client";
 
 export function LoginForm({
@@ -75,17 +76,7 @@ export function LoginForm({
         Correo
         <input name="email" type="email" required autoComplete="email" inputMode="email" className="field" />
       </label>
-      <label className="label">
-        Contraseña
-        <input
-          name="password"
-          type="password"
-          required
-          minLength={signup ? 6 : undefined}
-          autoComplete={signup ? "new-password" : "current-password"}
-          className="field"
-        />
-      </label>
+      <PasswordField signup={signup} />
       {error ? (
         <p role="alert" className="alert">
           {error}
@@ -103,5 +94,33 @@ export function LoginForm({
         {signup ? "¿Ya tienes cuenta? Entra" : "¿No tienes cuenta? Crea una"}
       </button>
     </form>
+  );
+}
+
+function PasswordField({ signup }: { signup: boolean }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <label className="label">
+      Contraseña
+      <span className="relative block">
+        <input
+          name="password"
+          type={visible ? "text" : "password"}
+          required
+          minLength={signup ? 6 : undefined}
+          autoComplete={signup ? "new-password" : "current-password"}
+          className="field field-toggle"
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((current) => !current)}
+          aria-pressed={visible}
+          aria-label={visible ? "Ocultar contraseña" : "Ver contraseña"}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-cacao-suave"
+        >
+          {visible ? <IconEyeOff className="size-5" /> : <IconEye className="size-5" />}
+        </button>
+      </span>
+    </label>
   );
 }

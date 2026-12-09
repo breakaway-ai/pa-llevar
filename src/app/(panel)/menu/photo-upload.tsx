@@ -5,6 +5,8 @@ import { IconCamera, IconPlus } from "@/components/icons";
 import { startBlankMenu, uploadMenuPhoto } from "./actions";
 
 const MAX_SIDE = 1600;
+/** Chalkboard anyone can load without looking for a photo. It does not publish a menu by itself. */
+const SAMPLE_MENU = "/menu/ejemplo-fonda.jpg";
 
 /** Phone photos are several MB; a 1600 px JPEG is plenty to read a menu and uploads fast. */
 async function shrink(file: File): Promise<Blob> {
@@ -26,10 +28,7 @@ export function PhotoUpload({ hasMenu, canStartBlank }: { hasMenu: boolean; canS
   const [starting, startBlankTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function onChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  function send(file: File) {
     setError(null);
     startTransition(async () => {
       try {
@@ -39,6 +38,34 @@ export function PhotoUpload({ hasMenu, canStartBlank }: { hasMenu: boolean; canS
         if (!result.ok) setError(result.error);
       } catch {
         setError("No se pudo subir la foto. Intenta de nuevo.");
+      }
+    });
+  }
+
+  function onChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) send(file);
+  }
+
+  function loadSample() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const response = await fetch(SAMPLE_MENU);
+        if (!response.ok) throw new Error("missing sample");
+        const blob = await response.blob();
+        const formData = new FormData();
+        formData.set(
+          "photo",
+          new File([await shrink(new File([blob], "ejemplo-fonda.jpg", { type: blob.type || "image/jpeg" }))], "menu.jpg", {
+            type: "image/jpeg",
+          }),
+        );
+        const result = await uploadMenuPhoto(formData);
+        if (!result.ok) setError(result.error);
+      } catch {
+        setError("No se pudo abrir la foto de ejemplo. Intenta de nuevo.");
       }
     });
   }
@@ -58,11 +85,19 @@ export function PhotoUpload({ hasMenu, canStartBlank }: { hasMenu: boolean; canS
         type="button"
         disabled={pending || starting}
         aria-busy={pending}
-        onClick={() => input.current?.click()}
+        onClick={loadSample}
         className="btn btn-primary btn-lg w-full sm:w-auto sm:self-start"
       >
         <IconCamera className="size-6" />
-        {pending ? "Leyendo el menú…" : hasMenu ? "Subir otra foto del menú" : "Subir foto del menú"}
+        {pending ? "Leyendo el menú…" : "Cargar foto"}
+      </button>
+      <button
+        type="button"
+        disabled={pending || starting}
+        onClick={() => input.current?.click()}
+        className="text-link min-h-11 self-start text-sm"
+      >
+        {hasMenu ? "Subir otra foto" : "Elegir otra foto"}
       </button>
       {canStartBlank ? (
         <button

@@ -46,7 +46,7 @@ export default async function MenuPage() {
       ) : (
         <EmptyState title="Hoy todavía no hay menú" icon={<IconCamera className="size-7" />}>
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Tómale una foto al pizarrón o a la hoja del día, o escribe los platillos a mano.</li>
+            <li>Cargar foto usa el pizarrón de ejemplo. También puedes elegir otra foto, o escribir los platillos a mano.</li>
             <li>Revisa que los nombres y los precios estén bien.</li>
             <li>Publica. A partir de ahí tus clientes ya pueden pedir.</li>
           </ol>

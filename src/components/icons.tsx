@@ -166,6 +166,26 @@ export function IconPlay({ className }: IconProps) {
   );
 }
 
+export function IconEye({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M2.8 12S6.2 6.8 12 6.8 21.2 12 21.2 12 17.8 17.2 12 17.2 2.8 12 2.8 12Z" />
+      <circle cx="12" cy="12" r="2.4" />
+    </Glyph>
+  );
+}
+
+export function IconEyeOff({ className }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M4 5.2 19.2 20" />
+      <path d="M9.2 6.9A9 9 0 0 1 12 6.8c5.8 0 9.2 5.2 9.2 5.2a16 16 0 0 1-3.1 3.4" />
+      <path d="M6.2 8.4C4.2 9.8 2.8 12 2.8 12S6.2 17.2 12 17.2a9 9 0 0 0 3.2-.6" />
+      <path d="M10.2 10.3a2.4 2.4 0 0 0 3.3 3.3" />
+    </Glyph>
+  );
+}
+
 export function IconGear({ className }: IconProps) {
   return (
     <Glyph className={className}>

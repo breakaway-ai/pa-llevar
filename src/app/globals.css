@@ -276,6 +276,10 @@
     transition: border-color 160ms ease;
   }
 
+  .field-toggle {
+    padding-inline-end: 2.75rem;
+  }
+
   .field::placeholder {
     color: var(--color-cacao-tenue);
   }

@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRestaurant } from "@/lib/auth";
+import { isDemoAccount } from "@/lib/demo-account";
+import { serverDb } from "@/lib/db/server";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/secret";
 import { adminDb } from "@/lib/db/admin";
 import { requireMetaSignup, whatsAppGraphVersion } from "@/lib/env";
@@ -170,6 +172,11 @@ function withoutSecret(text: string, secret: string): string {
  */
 export async function disconnectWhatsApp(): Promise<ConnectResult> {
   const { restaurant } = await requireRestaurant();
+  const supabase = await serverDb();
+  const { data } = await supabase.auth.getUser();
+  if (isDemoAccount(data.user?.email)) {
+    return { ok: false, error: "En la cuenta de demostración el WhatsApp se queda conectado." };
+  }
   const db = adminDb();
   const [restaurantRow, credential] = await Promise.all([
     db

@@ -2,6 +2,8 @@ import { IconPhone } from "@/components/icons";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { missingMetaSignup, requireMetaSignup, whatsAppGraphVersion } from "@/lib/env";
 import { requireRestaurant } from "@/lib/auth";
+import { isDemoAccount } from "@/lib/demo-account";
+import { serverDb } from "@/lib/db/server";
 import { formatTime } from "@/lib/domain/time";
 import { whatsappStatus } from "@/lib/whatsapp/status";
 import { ConnectWhatsApp } from "./connect-button";
@@ -14,6 +16,9 @@ export default async function WhatsAppPage({ searchParams }: PageProps<"/whatsap
   const params = await searchParams;
   const disconnected = (Array.isArray(params.desconectado) ? params.desconectado[0] : params.desconectado) ?? null;
   const { restaurant } = await requireRestaurant();
+  const supabase = await serverDb();
+  const { data: userData } = await supabase.auth.getUser();
+  const demo = isDemoAccount(userData.user?.email);
   const status = await whatsappStatus(restaurant.id);
   const missing = missingMetaSignup();
   const connected = Boolean(status.phoneNumberId && status.wabaId);
@@ -86,7 +91,12 @@ export default async function WhatsAppPage({ searchParams }: PageProps<"/whatsap
         </section>
       )}
 
-      {connected ? <DisconnectWhatsApp /> : null}
+      {connected && demo ? (
+        <p className="text-sm leading-relaxed text-cacao-suave">
+          Esta es la cuenta de demostración. El WhatsApp se queda conectado para que cualquiera pueda pedir.
+        </p>
+      ) : null}
+      {connected && !demo ? <DisconnectWhatsApp /> : null}
 
       {connected && !status.webhookAt ? <RetryWebhook /> : null}
 
