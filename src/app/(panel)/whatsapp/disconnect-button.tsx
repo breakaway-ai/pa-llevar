@@ -4,10 +4,31 @@ import { useState, useTransition } from "react";
 import { disconnectWhatsApp } from "./actions";
 
 /** Confirms, then drops the WhatsApp link. The server redirects when it finishes. */
-export function DisconnectWhatsApp() {
+export function DisconnectWhatsApp({ locked = false }: { locked?: boolean }) {
   const [ask, setAsk] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  if (locked) {
+    return (
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setAsk(true)}
+          aria-expanded={ask}
+          className="btn btn-locked w-full sm:w-auto sm:self-start"
+        >
+          Desconectar WhatsApp
+        </button>
+        {ask ? (
+          <p role="status" className="notice">
+            Esta es la cuenta de demostración. El número se queda conectado para que cualquiera pueda pedir, así que no
+            se puede desconectar.
+          </p>
+        ) : null}
+      </div>
+    );
+  }
 
   function confirm() {
     setError(null);

@@ -249,6 +249,19 @@
     background: var(--color-line);
   }
 
+  /* Looks off, like a disabled button, but still receives the tap so it can explain why. */
+  .btn-locked {
+    border-color: transparent;
+    background: var(--color-line);
+    color: var(--color-cacao-suave);
+  }
+
+  .btn.btn-locked:hover,
+  .btn.btn-locked:active {
+    background: var(--color-line);
+    transform: none;
+  }
+
   /* Filas tocables dentro de listas (chats, clientes): fondo al pasar, hundido al presionar. */
   .tap {
     transition:

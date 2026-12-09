@@ -91,7 +91,7 @@ export default async function WhatsAppPage({ searchParams }: PageProps<"/whatsap
         </section>
       )}
 
-      {connected && !demo ? <DisconnectWhatsApp /> : null}
+      {connected ? <DisconnectWhatsApp locked={demo} /> : null}
 
       {connected && !status.webhookAt ? <RetryWebhook /> : null}
 

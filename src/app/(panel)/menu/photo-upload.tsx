@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { IconCamera, IconPlus } from "@/components/icons";
 import { startBlankMenu, uploadMenuPhoto } from "./actions";
 
@@ -26,10 +26,14 @@ export function PhotoUpload({
   hasMenu,
   canStartBlank,
   imageUrl,
+  header,
+  children,
 }: {
   hasMenu: boolean;
   canStartBlank: boolean;
   imageUrl: string | null;
+  header: ReactNode;
+  children: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
@@ -87,20 +91,16 @@ export function PhotoUpload({
   }
 
   const preview = imageUrl || SAMPLE_MENU;
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="card w-full max-w-md overflow-hidden">
-        <img src={preview} alt="Pizarrón de ejemplo, Fonda Doña Lupe, menú del día" className="block w-full" />
-      </div>
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={onChange} />
+  function renderActions() {
+    return (
+    <>
       {hasMenu ? null : (
         <button
           type="button"
           disabled={pending || starting}
           aria-busy={pending}
           onClick={loadSample}
-          className="btn btn-primary btn-lg w-full sm:w-auto sm:self-start"
+          className="btn btn-primary btn-lg w-full"
         >
           <IconCamera className="size-6" />
           {pending ? "Leyendo el menú…" : "Cargar foto"}
@@ -111,7 +111,7 @@ export function PhotoUpload({
         disabled={pending || starting}
         aria-busy={hasMenu ? pending : undefined}
         onClick={() => input.current?.click()}
-        className={hasMenu ? "btn btn-secondary btn-lg w-full sm:w-auto sm:self-start" : "text-link min-h-11 self-start text-sm"}
+        className={hasMenu ? "btn btn-secondary btn-lg w-full" : "text-link min-h-11 self-start text-sm"}
       >
         {hasMenu ? <IconCamera className="size-6" /> : null}
         {pending && hasMenu ? "Leyendo el menú…" : hasMenu ? "Subir otra foto" : "Elegir otra foto"}
@@ -122,22 +122,46 @@ export function PhotoUpload({
           disabled={pending || starting}
           aria-busy={starting}
           onClick={startBlank}
-          className="btn btn-secondary btn-lg w-full sm:w-auto sm:self-start"
+          className="btn btn-secondary btn-lg w-full"
         >
           <IconPlus className="size-6" />
           Escribir el menú a mano
         </button>
       ) : null}
-      {pending ? (
-        <p className="text-sm font-semibold text-cacao-suave" aria-live="polite">
-          Estoy sacando platillos y precios. Tarda unos segundos.
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="alert">
-          {error}
-        </p>
-      ) : null}
+    </>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_7.75rem] items-start gap-x-3 gap-y-5 sm:grid-cols-[minmax(0,1fr)_11rem] lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:gap-x-8">
+      <div className="col-start-1 row-start-1 min-w-0">{header}</div>
+      <div className="col-start-2 row-start-1 lg:row-span-2">
+        <div className="lg:sticky lg:top-24">
+        <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={onChange} />
+        <div className="card overflow-hidden">
+          <img
+            src={preview}
+            alt="Pizarrón de ejemplo, Fonda Doña Lupe, menú del día"
+            className="block aspect-[3/4] w-full object-cover object-top lg:aspect-[4/5] lg:max-h-[32rem]"
+          />
+        </div>
+        <div className="mt-3 hidden flex-col gap-2 lg:flex">{renderActions()}</div>
+        </div>
+      </div>
+      <div className="col-span-2 flex min-w-0 flex-col gap-4 lg:col-span-1 lg:col-start-1">
+        <div className="flex flex-col gap-2 lg:hidden">{renderActions()}</div>
+        {pending ? (
+          <p className="text-sm font-semibold text-cacao-suave" aria-live="polite">
+            Estoy sacando platillos y precios. Tarda unos segundos.
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        ) : null}
+        {children}
+      </div>
     </div>
   );
 }

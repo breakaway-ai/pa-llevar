@@ -22,17 +22,18 @@ export default async function MenuPage() {
   const badge = editable ? STATUS_BADGE[status] : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader
-        title="Menú del día"
-        badge={badge ? <span className={`badge ${badge.tone}`}>{badge.label}</span> : undefined}
-        lede="Una foto del pizarrón basta, o escríbelo a mano. Revisas nombres y precios, y publicas para que ya puedan pedir."
-      />
-      <PhotoUpload
-        hasMenu={Boolean(editable)}
-        canStartBlank={!editable || (editable.menu.status === "published" && !liveToday)}
-        imageUrl={editable?.menu.imageUrl ?? null}
-      />
+    <PhotoUpload
+      hasMenu={Boolean(editable)}
+      canStartBlank={!editable || (editable.menu.status === "published" && !liveToday)}
+      imageUrl={editable?.menu.imageUrl ?? null}
+      header={
+        <PageHeader
+          title="Menú del día"
+          badge={badge ? <span className={`badge ${badge.tone}`}>{badge.label}</span> : undefined}
+          lede="Una foto del pizarrón basta, o escríbelo a mano. Revisas nombres y precios, y publicas para que ya puedan pedir."
+        />
+      }
+    >
       {editable ? (
         <MenuEditor
           menuId={editable.menu.id}
@@ -50,12 +51,12 @@ export default async function MenuPage() {
       ) : (
         <EmptyState title="Hoy todavía no hay menú" icon={<IconCamera className="size-7" />}>
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>La foto de arriba es de ejemplo. Cargar foto lee ese pizarrón, o elige otra.</li>
+            <li>La foto de la derecha es de ejemplo. Cargar foto lee ese pizarrón, o elige otra.</li>
             <li>Revisa que los nombres y los precios estén bien.</li>
             <li>Publica. A partir de ahí tus clientes ya pueden pedir.</li>
           </ol>
         </EmptyState>
       )}
-    </div>
+    </PhotoUpload>
   );
 }
