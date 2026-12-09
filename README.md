@@ -17,6 +17,10 @@ Un bot de WhatsApp con inteligencia artificial que toma los pedidos de una fonda
 
 La entrada al panel es correo y contraseña. Cada fonda puede conectar su propio WhatsApp. La contraseña de la demo no se guarda en este repositorio.
 
+<p align="center">
+  <img src="docs/readme/personajes.png" alt="La cocinera de la fonda y un cliente con su celular." width="720">
+</p>
+
 ## Qué hace
 
 Pa' llevar convierte el WhatsApp de una fonda en un mesero que toma pedidos y cobra con CoDi, sin comisión. Está pensado para fonditas: la dueña no necesita saber de tecnología, y el cliente pide por el mismo WhatsApp de siempre.
