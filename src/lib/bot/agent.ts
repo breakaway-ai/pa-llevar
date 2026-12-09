@@ -28,7 +28,7 @@ export type HistoryEntry = {
 };
 
 export type AgentContext = {
-  restaurant: { id: string; name: string; tableCount?: number | null; tone?: string | null };
+  restaurant: { id: string; name: string; tone?: string | null };
   customerId: string;
   menu: MenuForBot;
   history: HistoryEntry[];
@@ -37,7 +37,17 @@ export type AgentContext = {
   now?: Date;
   demo: boolean;
   demoChargeCents?: number;
+  /** Whether this run should stay quiet by now: the customer wrote again or the owner took over. */
+  superseded?: () => Promise<boolean>;
 };
+
+/** The run was dropped halfway and nothing should be said to the customer. */
+export class SupersededError extends Error {
+  constructor() {
+    super("Otro mensaje o la fonda se adelantó a esta respuesta");
+    this.name = "SupersededError";
+  }
+}
 
 /** A model id routed through AI Gateway (e.g. "anthropic/claude-sonnet-5.5"), or a test model. */
 export type AgentDeps = { model: LanguageModel; orders: AgentOrders };
@@ -54,11 +64,37 @@ const MAX_STEPS = 6;
 /** Who the tools act for. Comes from the server, never from the model. */
 const customerContext = z.object({ restaurantId: z.string(), customerId: z.string() });
 
-/** Logs a failing tool and rethrows, so the model gets the error and can tell the customer. */
-function logged<I, O>(name: string, run: (input: I, ids: z.infer<typeof customerContext>) => Promise<O>) {
+/** Whether a run may still act. `charged` is set by the tools once the customer has a charge to pay. */
+type Run = { charged: boolean; superseded: () => Promise<boolean> };
+
+/** Once it stops a run stays stopped, and once it charged it always goes on to tell the customer. */
+function startRun(ctx: AgentContext): Run {
+  let stopped = false;
+  const run: Run = {
+    charged: false,
+    superseded: async () => {
+      if (run.charged) return false;
+      stopped ||= (await ctx.superseded?.()) ?? false;
+      return stopped;
+    },
+  };
+  return run;
+}
+
+/**
+ * Wraps a tool. It does nothing in a run that was superseded, so an old run cannot overwrite
+ * or charge what a newer one is doing. A failure is logged and rethrown, so the model gets
+ * the error and can tell the customer.
+ */
+function guarded<I, O>(
+  name: string,
+  run: Run,
+  execute: (input: I, ids: z.infer<typeof customerContext>) => Promise<O>,
+) {
   return async (input: I, { context }: { context: z.infer<typeof customerContext> }) => {
     try {
-      return await run(input, context);
+      if (await run.superseded()) return { status: "superseded" as const };
+      return await execute(input, context);
     } catch (err) {
       console.error(`[bot] la herramienta ${name} falló`, err);
       throw err;
@@ -66,11 +102,11 @@ function logged<I, O>(name: string, run: (input: I, ids: z.infer<typeof customer
   };
 }
 
-export function orderTools(orders: AgentOrders) {
+export function orderTools(orders: AgentOrders, run: Run) {
   return {
     set_order: tool({
       description:
-        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, notas, el total y los datos que faltan. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo, y cuando diga si es para mesa o para llevar. Si responde tableError, esa mesa no existe. Con tab true, una mesa completa pasa a la cocina en cuenta (onAccount) y no se cobra todavía.",
+        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, notas y el total. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo.",
       inputSchema: z.object({
         items: z
           .array(
@@ -84,31 +120,12 @@ export function orderTools(orders: AgentOrders) {
             }),
           )
           .describe("Todos los platillos del pedido en este momento."),
-        service: z
-          .enum(["mesa", "llevar"])
-          .nullish()
-          .describe("mesa si come en la fonda, llevar si es para llevar. Omítelo si todavía no lo dice."),
-        table: z
-          .union([z.string(), z.number()])
-          .nullish()
-          .describe(
-            "Número de mesa, solo cuando service es mesa. Si la fonda tiene mesas configuradas, tiene que estar en ese rango.",
-          ),
-        tab: z
-          .boolean()
-          .nullish()
-          .describe(
-            "true si come en mesa y abre cuenta o sigue agregando a su cuenta. false si va a pagar este pedido ahora. Omítelo si todavía no lo dice. Nunca true para llevar.",
-          ),
       }),
       contextSchema: customerContext,
-      execute: logged("set_order", async (input: SetOrderInput, ids) => {
+      execute: guarded("set_order", run, async (input: SetOrderInput, ids) => {
         const result = await orders.setDraft({
           ...ids,
           items: input.items.map((i) => ({ dishId: i.dish_id, qty: i.qty, notes: i.notes ?? undefined })),
-          service: input.service ?? undefined,
-          tableLabel: input.table == null ? undefined : String(input.table),
-          tab: input.tab === true ? true : input.tab === false ? false : undefined,
         });
         if (!result.ok) return result;
         // Amounts come formatted so the model quotes them instead of doing arithmetic.
@@ -121,30 +138,35 @@ export function orderTools(orders: AgentOrders) {
     }),
     confirm_and_charge: tool({
       description:
-        "Cierra el pedido y manda un solo cobro CoDi a la app del banco del cliente, por el total. Llámala solo después de un sí claro. En una cuenta abierta, solo cuando pidió la cuenta y confirmó el total.",
+        "Cierra el pedido y manda la solicitud de cobro CoDi a la app del banco del cliente. Llámala solo después de que el cliente haya confirmado con un sí claro el pedido y el total.",
       inputSchema: z.object({}),
       contextSchema: customerContext,
-      execute: logged("confirm_and_charge", (_: unknown, ids) => orders.confirmAndCharge(ids)),
+      execute: guarded("confirm_and_charge", run, async (_: unknown, ids) => {
+        const result = await orders.confirmAndCharge(ids);
+        if (result.status === "charged") run.charged = true;
+        return result;
+      }),
     }),
     send_qr: tool({
       description:
-        "Manda al cliente, como imagen en este chat, un código QR de CoDi para pagar su pedido. Úsala cuando no le llegue la notificación de cobro, cuando su número no sea mexicano o cuando prefiera pagar con QR.",
+        "Manda al cliente, como imagen en este chat, un código QR de CoDi para pagar su pedido. Úsala cuando no le llegue la notificación de cobro, cuando su número no sea mexicano o cuando prefiera pagar con QR. Si todavía no hay un cobro en curso, úsala solo después de que haya confirmado con un sí claro el pedido y el total.",
       inputSchema: z.object({}),
       contextSchema: customerContext,
-      execute: logged("send_qr", (_: unknown, ids) => orders.requestQr(ids)),
+      execute: guarded("send_qr", run, async (_: unknown, ids) => {
+        const result = await orders.requestQr(ids);
+        if (result.status === "sent") run.charged = true;
+        return result;
+      }),
     }),
   };
 }
 
 type SetOrderInput = {
   items: { dish_id: string; qty: number; notes?: string | null }[];
-  service?: "mesa" | "llevar" | null;
-  table?: string | number | null;
-  tab?: boolean | null;
 };
 
 /** The ordering agent for one customer: Claude through AI Gateway, with the three order tools. */
-export function createOrderAgent(ctx: AgentContext, deps: AgentDeps) {
+export function createOrderAgent(ctx: AgentContext, deps: AgentDeps, run: Run = startRun(ctx)) {
   const ids = { restaurantId: ctx.restaurant.id, customerId: ctx.customerId };
   const instructions: SystemModelMessage[] = [
     {
@@ -154,7 +176,6 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps) {
         menu: ctx.menu,
         demo: ctx.demo,
         demoChargeCents: ctx.demoChargeCents,
-        tableCount: ctx.restaurant.tableCount,
         tone: ctx.restaurant.tone,
       }),
       // Tools and this prompt are the same for every customer of the day, so they cache.
@@ -166,9 +187,9 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps) {
   return new ToolLoopAgent({
     model: deps.model,
     instructions,
-    tools: orderTools(deps.orders),
+    tools: orderTools(deps.orders, run),
     toolsContext: { set_order: ids, confirm_and_charge: ids, send_qr: ids },
-    stopWhen: isStepCount(MAX_STEPS),
+    stopWhen: [isStepCount(MAX_STEPS), () => run.superseded()],
     // stopWhen is checked after a step's tools run, so the last step must not run any:
     // a confirm_and_charge there would charge the customer and then say "me enredé".
     prepareStep: ({ stepNumber }) =>
@@ -208,12 +229,17 @@ function storable(messages: ModelMessage[]): ModelMessage[] {
   });
 }
 
-/** Answers the customer's latest message, taking and charging the order through the tools. */
+/**
+ * Answers the customer's latest message, taking and charging the order through the tools.
+ * Throws SupersededError when `ctx.superseded` turned true before anything was charged.
+ */
 export async function runAgent(ctx: AgentContext, deps: AgentDeps): Promise<AgentReply> {
   const messages = toModelMessages(ctx.history);
   if (messages.length === 0) throw new Error("No hay mensaje del cliente que responder");
 
-  const result = await createOrderAgent(ctx, deps).generate({ messages });
+  const run = startRun(ctx);
+  const result = await createOrderAgent(ctx, deps, run).generate({ messages });
+  if (await run.superseded()) throw new SupersededError();
 
   // The last step cannot call tools, so a turn always ends in text unless the model failed.
   const reply = result.text.trim();

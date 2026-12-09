@@ -1,7 +1,7 @@
 import type { ModelMessage } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
-import type { MenuForBot } from "./agent";
+import { SupersededError, type MenuForBot } from "./agent";
 import { createInboundHandler, type BotDeps, type BotRepo } from "./handle";
 
 const menu: MenuForBot = {
@@ -43,7 +43,6 @@ function setup(
     recentOrders: vi.fn(async () => []),
     isPaused: vi.fn(async () => opts.paused ?? false),
     menuSentSince: vi.fn(async () => false),
-    hasReplyAfter: vi.fn(async () => false),
     claimTurn: vi.fn(async () => true),
     releaseTurn: vi.fn(async () => {}),
     saveOutbound: vi.fn(async (p) => {
@@ -66,7 +65,7 @@ function setup(
         return { waMessageId: `wamid.OUT${++n}` };
       }),
     },
-    requestQr: vi.fn<NonNullable<BotDeps["requestQr"]>>(),
+    resendQr: vi.fn<NonNullable<BotDeps["resendQr"]>>(async () => ({ status: "no_order" })),
     demo: false,
     now: () => new Date("2026-12-05T19:00:00Z"),
     debounceMs: opts.debounceMs ?? 0,
@@ -110,7 +109,7 @@ describe("handleInbound", () => {
     );
     expect(s.deps.runAgent).toHaveBeenCalledWith(
       expect.objectContaining({
-        restaurant: { id: "rest-1", name: "Fonda Doña Mary", tableCount: null, tone: null },
+        restaurant: { id: "rest-1", name: "Fonda Doña Mary", tone: null },
         customerId: "cust-1",
         menu,
         history: [{ role: "user", text: "Hola" }],
@@ -179,23 +178,40 @@ describe("handleInbound", () => {
     expect(s.deps.wa.sendImage).not.toHaveBeenCalled();
   });
 
-  it("stays quiet when this message was already answered", async () => {
-    const s = setup();
-    vi.mocked(s.repo.hasReplyAfter).mockResolvedValue(true);
-    await s.handle(msg());
-    expect(s.sent).toEqual([]);
-    expect(s.deps.runAgent).not.toHaveBeenCalled();
-  });
-
-  it("drops the reply if a newer message arrived while the model was thinking", async () => {
-    const s = setup();
-    s.deps.runAgent.mockImplementation(async () => {
+  it("still tells the customer about a charge when they wrote again meanwhile", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockImplementationOnce(async () => {
       vi.mocked(s.repo.isLatestInbound).mockResolvedValue(false);
-      return { reply: "Te mando el menú otra vez", messages: [] };
+      return { reply: "Te llegó el cobro a la app de tu banco.", messages: [] };
     });
     await s.handle(msg());
-    expect(s.sent.map((m) => m.kind)).toEqual(["image"]);
-    expect(s.deps.wa.sendText).not.toHaveBeenCalled();
+    expect(s.sent).toEqual([{ kind: "text", body: "Te llegó el cobro a la app de tu banco." }]);
+  });
+
+  it("does not send a QR on its own when the customer wrote again meanwhile", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockImplementationOnce(async () => {
+      vi.mocked(s.repo.isLatestInbound).mockResolvedValue(false);
+      return { reply: "Te llegó el cobro.", messages: [] };
+    });
+    await s.handle(msg({ text: "sí, o mejor con qr" }));
+    expect(s.deps.resendQr).not.toHaveBeenCalled();
+  });
+
+  it("lets only a newer text take over a written order, and any message take over an audio", async () => {
+    const s = setup({ recentInbound: 1 });
+    await s.handle(msg());
+    expect(vi.mocked(s.repo.isLatestInbound).mock.calls.every(([, , onlyText]) => onlyText)).toBe(true);
+    vi.mocked(s.repo.isLatestInbound).mockClear();
+    await s.handle(msg({ kind: "audio", text: null }));
+    expect(vi.mocked(s.repo.isLatestInbound).mock.calls.every(([, , onlyText]) => !onlyText)).toBe(true);
+  });
+
+  it("answers anyway when another run never lets go of the customer", async () => {
+    const s = setup({ recentInbound: 1 });
+    vi.mocked(s.repo.claimTurn).mockResolvedValue(false);
+    await s.handle(msg());
+    expect(s.sent).toHaveLength(1);
   });
 
   it("answers a burst once and sends the menu a single time", async () => {
@@ -220,6 +236,39 @@ describe("handleInbound", () => {
     expect(s.sent).toEqual([]);
   });
 
+  it("tells the agent when a newer message or the owner got ahead of it", async () => {
+    const s = setup({ recentInbound: 1 });
+    await s.handle(msg());
+    const superseded = s.deps.runAgent.mock.calls[0][0].superseded!;
+    expect(await superseded()).toBe(false);
+    vi.mocked(s.repo.isLatestInbound).mockResolvedValueOnce(false);
+    expect(await superseded()).toBe(true);
+    vi.mocked(s.repo.isPaused).mockResolvedValueOnce(true);
+    expect(await superseded()).toBe(true);
+
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(s.repo.isPaused).mockRejectedValueOnce(new Error("db down"));
+    expect(await superseded()).toBe(false);
+    error.mockRestore();
+  });
+
+  it("says nothing when the answer was superseded", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockRejectedValueOnce(new SupersededError());
+    await s.handle(msg());
+    expect(s.sent).toEqual([]);
+  });
+
+  it("does not apologise for a failed answer the customer is no longer waiting for", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockImplementationOnce(async () => {
+      vi.mocked(s.repo.isLatestInbound).mockResolvedValue(false);
+      throw new Error("llm down");
+    });
+    await s.handle(msg());
+    expect(s.sent).toEqual([]);
+  });
+
   it("never hands the model a conversation that ends with its own message", async () => {
     const s = setup({
       recentInbound: 1,
@@ -236,10 +285,42 @@ describe("handleInbound", () => {
     ]);
   });
 
+  it.each([
+    ["no draft yet", "¿aceptan qr?", "Sí, puedes pagar con un código QR de CoDi."],
+    ["an unconfirmed draft", "una torta, pago con qr", "Es una torta para llevar, $60.00. ¿Lo confirmas?"],
+  ])("leaves the model's answer alone with %s", async (_, text, reply) => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockResolvedValueOnce({ reply, messages: [] });
+    await s.handle(msg({ text }));
+    expect(s.sent).toEqual([{ kind: "text", body: reply }]);
+  });
+
+  it("leaves the model's answer alone when send_qr had nothing to charge", async () => {
+    const s = setup({ recentInbound: 1 });
+    const output = { type: "json" as const, value: { status: "no_order" } };
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "Claro, ¿qué te preparo?",
+      messages: [{ role: "tool", content: [{ type: "tool-result", toolCallId: "tu_1", toolName: "send_qr", output }] }],
+    });
+    await s.handle(msg({ text: "¿puedo pagar con qr?" }));
+    expect(s.sent.at(-1)?.body).toBe("Claro, ¿qué te preparo?");
+  });
+
+  it("does not claim a QR that nobody sent, nor remember that claim", async () => {
+    const s = setup({ recentInbound: 1 });
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "Listo, te mandé el código QR.",
+      messages: [{ role: "assistant", content: "Listo, te mandé el código QR." }],
+    });
+    await s.handle(msg({ text: "con qr" }));
+    expect(s.sent.at(-1)?.body).toContain("No pude mandar la imagen");
+    expect(s.repo.saveOutbound).toHaveBeenCalledWith(expect.objectContaining({ modelMessages: undefined }));
+  });
+
   it("sends the QR when the customer asks and the model only claims it did", async () => {
     const requestQr = vi.fn(async () => ({ status: "sent" }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     s.deps.runAgent.mockResolvedValueOnce({
       reply: "Listo, te mandé el código QR de CoDi aquí en el chat para que pagues tu horchata.",
       messages: [],
@@ -254,7 +335,7 @@ describe("handleInbound", () => {
   it("does not send a second QR when the model already got one out", async () => {
     const requestQr = vi.fn(async () => ({ status: "sent" }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     const sent: ModelMessage = {
       role: "tool",
       content: [
@@ -277,7 +358,7 @@ describe("handleInbound", () => {
   it("sends another QR when the customer says the image never arrived", async () => {
     const requestQr = vi.fn(async () => ({ status: "sent", orderNumber: 54 }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     const sent: ModelMessage = {
       role: "tool",
       content: [
@@ -301,7 +382,7 @@ describe("handleInbound", () => {
   it("does not pretend the QR went out when the send failed", async () => {
     const requestQr = vi.fn(async () => ({ status: "send_error" }));
     const s = setup({ recentInbound: 1 });
-    s.deps.requestQr = requestQr;
+    s.deps.resendQr = requestQr;
     s.deps.runAgent.mockResolvedValueOnce({
       reply: "Listo, te mandé el código QR aquí en el chat.",
       messages: [],

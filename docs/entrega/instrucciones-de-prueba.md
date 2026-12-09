@@ -25,8 +25,7 @@ Datos de acceso. Al pegarlos en el portal, sustituye los cuatro huecos. En este 
 
 1. Escríbele al bot: **"Hola, ¿qué hay de comer hoy?"**. Te responde con el menú del día.
 2. Pide con tus palabras, por ejemplo: **"Quiero dos chilaquiles verdes y un agua de jamaica"**.
-3. El bot pregunta si es para comer ahí o para llevar. Contesta, por ejemplo, **"para llevar"** o **"mesa 4"**.
-4. El bot repite el pedido con el total y pide confirmación. Contesta **"sí"**.
+3. El bot repite el pedido, para llevar, con el total y pide confirmación. Contesta **"sí"**.
 
 Puedes probar que entiende lenguaje natural: cambia de opinión ("mejor quita el agua"), pregunta ("¿qué lleva la torta?") o pide algo que no está en el menú.
 

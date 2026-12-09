@@ -8,8 +8,6 @@ export type Restaurant = {
   /** Send a thank-you when an order is delivered. */
   thankOnDelivery?: boolean;
   googleReviewUrl?: string | null;
-  /** Tables in the fonda. Null until the owner sets it; then mesa orders must be 1..count. */
-  tableCount?: number | null;
 };
 
 export type Customer = { id: string; waId: string; phone10: string | null };
@@ -26,8 +24,7 @@ export type Order = {
   tableLabel: string | null;
   status: OrderStatus;
   totalCents: number;
-  /** Open dine-in tab, including while its bill is waiting for CoDi. */
-  tab: boolean;
+  createdAt: Date;
 };
 
 export type OrderLine = {
@@ -55,11 +52,7 @@ export type OrdersRepo = {
   getCustomer(id: string): Promise<Customer | null>;
   /** The published menu of that business day, if any. */
   currentMenu(restaurantId: string, businessDay: string): Promise<{ menuId: string; dishes: MenuDish[] } | null>;
-  findOrder(
-    restaurantId: string,
-    customerId: string,
-    status: "draft" | "on_account" | "awaiting_payment",
-  ): Promise<Order | null>;
+  findOrder(restaurantId: string, customerId: string, status: "draft" | "awaiting_payment"): Promise<Order | null>;
   getOrder(id: string): Promise<Order | null>;
   createDraft(p: { restaurantId: string; customerId: string; menuId: string }): Promise<Order>;
   saveDraft(
@@ -70,7 +63,8 @@ export type OrdersRepo = {
       tableLabel: string | null;
       totalCents: number;
       lines: OrderLine[];
-      tab: boolean;
+      /** Restarts the order's date, for a draft picked up on a later day. */
+      createdAt?: Date;
     },
   ): Promise<void>;
   getLines(orderId: string): Promise<OrderLine[]>;

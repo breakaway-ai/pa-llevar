@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
-import { runAgent, type AgentContext, type AgentOrders } from "./agent";
+import { runAgent, SupersededError, type AgentContext, type AgentOrders } from "./agent";
 
 type Generate = Awaited<ReturnType<MockLanguageModelV4["doGenerate"]>>;
 type Call = MockLanguageModelV4["doGenerateCalls"][number];
@@ -40,9 +40,6 @@ function fakeOrders() {
       orderId: "o1",
       lines: [{ name: "Torta de milanesa", qty: 2, subtotalCents: 12000, notes: "sin cebolla" }],
       totalCents: 12000,
-      missing: [],
-      tableCount: null,
-      onAccount: false,
     })),
     confirmAndCharge: vi.fn<AgentOrders["confirmAndCharge"]>(async () => ({
       status: "charged",
@@ -84,7 +81,7 @@ describe("runAgent", () => {
   it("runs set_order for this customer and returns the final text", async () => {
     const orders = fakeOrders();
     const { model, calls } = scripted(
-      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 2, notes: "sin cebolla" }], service: "llevar" }),
+      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 2, notes: "sin cebolla" }] }),
       text("Son 2 tortas para llevar, $120.00. ¿Confirmas?"),
     );
     const { reply } = await runAgent(ctx, { model, orders });
@@ -93,8 +90,6 @@ describe("runAgent", () => {
       restaurantId: "rest-1",
       customerId: "cust-1",
       items: [{ dishId: "dish-torta", qty: 2, notes: "sin cebolla" }],
-      service: "llevar",
-      tableLabel: undefined,
     });
     expect(calls).toHaveLength(2);
     const result = lastToolResult(calls[1]);
@@ -127,15 +122,6 @@ describe("runAgent", () => {
     ]);
   });
 
-  it("tells the model how many tables the fonda has", async () => {
-    const { model, calls } = scripted(text("¿En qué mesa?"));
-    await runAgent(
-      { ...ctx, restaurant: { ...ctx.restaurant, tableCount: 8 } },
-      { model, orders: fakeOrders() },
-    );
-    expect(system(calls[0])[0]).toContain("del 1 al 8");
-  });
-
   it("mentions the demo charge amount only in demo mode", async () => {
     const normal = scripted(text("Hola"));
     await runAgent(ctx, { model: normal.model, orders: fakeOrders() });
@@ -161,6 +147,50 @@ describe("runAgent", () => {
     });
   });
 
+  describe("when the customer writes again or the owner steps in", () => {
+    /** Superseded from the nth check on. There is one before each tool, one after it and one at the end. */
+    const from = (n: number) => {
+      let checks = 0;
+      return async () => ++checks >= n;
+    };
+    const set = toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }] });
+
+    it("drops the answer", async () => {
+      const { model } = scripted(text("¿Qué te sirvo?"));
+      await expect(runAgent({ ...ctx, superseded: from(1) }, { model, orders: fakeOrders() })).rejects.toThrow(
+        SupersededError,
+      );
+    });
+
+    it("neither saves nor charges, and stops calling the model", async () => {
+      for (const call of [set, toolCall("confirm_and_charge", {}), toolCall("send_qr", {})]) {
+        const orders = fakeOrders();
+        const { model, calls } = scripted(call, text("Listo"));
+        await expect(runAgent({ ...ctx, superseded: from(1) }, { model, orders })).rejects.toThrow(SupersededError);
+        expect(orders.setDraft).not.toHaveBeenCalled();
+        expect(orders.confirmAndCharge).not.toHaveBeenCalled();
+        expect(orders.requestQr).not.toHaveBeenCalled();
+        expect(calls).toHaveLength(1);
+      }
+    });
+
+    it("stops between two tools", async () => {
+      const orders = fakeOrders();
+      const { model } = scripted(set, toolCall("confirm_and_charge", {}), text("Listo"));
+      await expect(runAgent({ ...ctx, superseded: from(3) }, { model, orders })).rejects.toThrow(SupersededError);
+      expect(orders.setDraft).toHaveBeenCalledTimes(1);
+      expect(orders.confirmAndCharge).not.toHaveBeenCalled();
+    });
+
+    it("still tells the customer about a charge that already went out", async () => {
+      for (const name of ["confirm_and_charge", "send_qr"]) {
+        const { model } = scripted(toolCall(name, {}), text("Autorízalo en tu banco."));
+        const { reply } = await runAgent({ ...ctx, superseded: from(2) }, { model, orders: fakeOrders() });
+        expect(reply).toBe("Autorízalo en tu banco.");
+      }
+    });
+  });
+
   it("lets the last of 6 steps answer but not run tools", async () => {
     const orders = fakeOrders();
     const set = toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }] });
@@ -181,28 +211,18 @@ describe("runAgent", () => {
     expect(orders.confirmAndCharge).not.toHaveBeenCalled();
   });
 
-  it("passes an open tab through to the draft", async () => {
-    const orders = fakeOrders();
-    const { model } = scripted(
-      toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1 }], service: "mesa", table: 4, tab: true }),
-      text("Quedó anotado en tu cuenta."),
-    );
-    await runAgent(ctx, { model, orders });
-    expect(orders.setDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ service: "mesa", tableLabel: "4", tab: true }),
-    );
-  });
-
-  it("accepts null fields and a numeric table from the model", async () => {
+  it("accepts null notes, and ignores a table the model still sends", async () => {
     const orders = fakeOrders();
     const { model } = scripted(
       toolCall("set_order", { items: [{ dish_id: "dish-torta", qty: 1, notes: null }], service: "mesa", table: 4 }),
       text("Listo"),
     );
     await runAgent(ctx, { model, orders });
-    expect(orders.setDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ items: [{ dishId: "dish-torta", qty: 1, notes: undefined }], service: "mesa", tableLabel: "4" }),
-    );
+    expect(orders.setDraft).toHaveBeenCalledWith({
+      restaurantId: "rest-1",
+      customerId: "cust-1",
+      items: [{ dishId: "dish-torta", qty: 1, notes: undefined }],
+    });
   });
 
   it("reports malformed tool input instead of calling the service", async () => {

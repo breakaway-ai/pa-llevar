@@ -16,7 +16,7 @@ export function supabaseBotRepo(): BotRepo {
     async resolve(msg) {
       const restaurant = await db
         .from("restaurants")
-        .select("id, name, wa_phone_number_id, table_count, bot_tone")
+        .select("id, name, wa_phone_number_id, bot_tone")
         .eq("wa_phone_number_id", msg.phoneNumberId)
         .maybeSingle();
       if (restaurant.error) fail("No se pudo buscar el restaurante", restaurant.error);
@@ -34,7 +34,6 @@ export function supabaseBotRepo(): BotRepo {
           id: restaurant.data.id,
           name: restaurant.data.name,
           waPhoneNumberId: restaurant.data.wa_phone_number_id,
-          tableCount: restaurant.data.table_count,
           tone: restaurant.data.bot_tone,
         },
         customerId: customer.data.id,
@@ -53,12 +52,14 @@ export function supabaseBotRepo(): BotRepo {
       return count ?? 0;
     },
 
-    async isLatestInbound(customerId, waMessageId) {
-      const { data, error } = await db
+    async isLatestInbound(customerId, waMessageId, onlyText) {
+      let query = db
         .from("messages")
         .select("wa_message_id")
         .eq("customer_id", customerId)
-        .eq("direction", "in")
+        .eq("direction", "in");
+      if (onlyText) query = query.eq("kind", "text");
+      const { data, error } = await query
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(1)
@@ -78,26 +79,6 @@ export function supabaseBotRepo(): BotRepo {
         .like("body", "Este es el menú de hoy%")
         .gte("created_at", since.toISOString());
       if (error) fail("No se pudo revisar si ya se mandó el menú", error);
-      return (count ?? 0) > 0;
-    },
-
-    async hasReplyAfter(customerId, waMessageId) {
-      const inbound = await db
-        .from("messages")
-        .select("created_at")
-        .eq("customer_id", customerId)
-        .eq("wa_message_id", waMessageId)
-        .maybeSingle();
-      if (inbound.error) fail("No se pudo leer el mensaje", inbound.error);
-      if (!inbound.data) return false;
-      const { count, error } = await db
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("customer_id", customerId)
-        .eq("direction", "out")
-        .eq("kind", "text")
-        .gt("created_at", inbound.data.created_at);
-      if (error) fail("No se pudo revisar si ya se contestó", error);
       return (count ?? 0) > 0;
     },
 

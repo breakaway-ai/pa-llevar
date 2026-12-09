@@ -19,7 +19,7 @@ function toOrder(row: OrderRow): Order {
     tableLabel: row.table_label,
     status: row.status,
     totalCents: row.total_cents,
-    tab: row.tab,
+    createdAt: new Date(row.created_at),
   };
 }
 
@@ -52,7 +52,6 @@ export function supabaseOrdersRepo(): OrdersRepo {
             bankAccountId: data.pey_bank_account_id,
             thankOnDelivery: data.thank_on_delivery,
             googleReviewUrl: data.google_review_url,
-            tableCount: data.table_count,
           }
         : null;
     },
@@ -139,10 +138,10 @@ export function supabaseOrdersRepo(): OrdersRepo {
           service: p.service,
           table_label: p.tableLabel,
           total_cents: p.totalCents,
-          tab: p.tab,
+          ...(p.createdAt ? { created_at: p.createdAt.toISOString() } : {}),
         })
         .eq("id", orderId)
-        .in("status", ["draft", "on_account"]);
+        .eq("status", "draft");
       if (order.error) fail("No se pudo actualizar el pedido", order.error);
       const cleared = await db.from("order_items").delete().eq("order_id", orderId);
       if (cleared.error) fail("No se pudieron reemplazar los platillos del pedido", cleared.error);

@@ -1,7 +1,7 @@
 import type { sendImage, sendText } from "@/lib/whatsapp/client";
 import type { InboundMessage } from "@/lib/whatsapp/inbound";
 import type { ModelMessage } from "ai";
-import type { AgentContext, AgentReply, CustomerOrder, MenuForBot } from "./agent";
+import { SupersededError, type AgentContext, type AgentReply, type CustomerOrder, type MenuForBot } from "./agent";
 
 export const ONLY_TEXT_REPLY = "Por ahora solo puedo leer mensajes de texto. Escríbeme tu pedido y con gusto lo tomo.";
 export const NO_MENU_REPLY = "Hola, el menú de hoy todavía no está listo. Escríbenos en un ratito.";
@@ -14,24 +14,29 @@ const NEW_CONVERSATION_MS = 6 * 60 * 60 * 1000;
 const QR_ASK = /\bqr\b|c[oó]digo\s+qr/i;
 /** The customer already got a "sent" and is saying the picture is not in the chat. */
 const QR_MISSING = /no\s+(me\s+|te\s+)?(lleg|aparece|veo|hay|sali[oó]|est[aá])|sigue\s+sin|d[oó]nde\s+est[aá]/i;
+/** The model telling the customer the QR is already in the chat. A question is it asking to confirm. */
+const claimsQr = (reply: string) => !reply.includes("?") && /mandé|envié|ah[ií] (te )?va|acabo de (mandar|enviar)/i.test(reply);
 const QR_IMAGE_REPLY = "Ahí va la imagen del código QR. Ábrela y escanéala con la app de tu banco, opción CoDi.";
 const QR_FAILED_REPLY = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+
+/** send_qr had nothing to charge, so the model's own answer explains it better than a failure notice. */
+const NOTHING_TO_CHARGE = ["no_order", "stale", "superseded"];
 
 /** Whether this turn already got an image out. The model often says it sent the QR without calling the tool. */
 function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" | "absent" {
   if (!messages) return "absent";
-  let saw = false;
+  let failed = false;
   for (const message of messages) {
     if (message.role !== "tool" || !Array.isArray(message.content)) continue;
     for (const part of message.content) {
       if (part.type !== "tool-result" || part.toolName !== "send_qr") continue;
-      saw = true;
       const output = part.output as { status?: string; value?: { status?: string } };
       const status = output?.value?.status ?? output?.status;
       if (status === "sent") return "sent";
+      if (!status || !NOTHING_TO_CHARGE.includes(status)) failed = true;
     }
   }
-  return saw ? "failed" : "absent";
+  return failed ? "failed" : "absent";
 }
 
 export type BotRepo = {
@@ -39,13 +44,16 @@ export type BotRepo = {
   resolve(
     msg: InboundMessage,
   ): Promise<{
-    restaurant: { id: string; name: string; waPhoneNumberId: string; tableCount?: number | null; tone?: string | null };
+    restaurant: { id: string; name: string; waPhoneNumberId: string; tone?: string | null };
     customerId: string;
   } | null>;
   /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
   countRecentInbound(customerId: string, since: Date, exceptWaMessageId: string): Promise<number>;
-  /** Whether no newer message from the customer has been stored after this one. */
-  isLatestInbound(customerId: string, waMessageId: string): Promise<boolean>;
+  /**
+   * Whether no newer message from the customer has been stored after this one. With `onlyText`
+   * an audio or a sticker does not count: it gets its own canned answer.
+   */
+  isLatestInbound(customerId: string, waMessageId: string, onlyText: boolean): Promise<boolean>;
   /** The last `limit` messages of the conversation, oldest first. */
   history(customerId: string, limit: number): Promise<AgentContext["history"]>;
   /** The customer's latest non-draft orders, newest first. */
@@ -54,8 +62,6 @@ export type BotRepo = {
   isPaused(customerId: string, now: Date): Promise<boolean>;
   /** True when the menu image was already sent in this window, so a burst cannot send it again. */
   menuSentSince(customerId: string, since: Date): Promise<boolean>;
-  /** True when a text reply was already stored after this inbound message. */
-  hasReplyAfter(customerId: string, waMessageId: string): Promise<boolean>;
   /** Holds the customer's turn. False when another run already holds it. */
   claimTurn(customerId: string, owner: string): Promise<boolean>;
   releaseTurn(customerId: string, owner: string): Promise<void>;
@@ -77,8 +83,11 @@ export type BotDeps = {
   reconcileExpired: (restaurantId: string) => Promise<number>;
   runAgent: (ctx: AgentContext) => Promise<AgentReply>;
   wa: { sendText: typeof sendText; sendImage: typeof sendImage };
-  /** Used when the customer asks for a QR and the model answers without calling send_qr. */
-  requestQr?: (p: { restaurantId: string; customerId: string }) => Promise<{ status: string }>;
+  /**
+   * Used when the customer asks for a QR and the model answers without calling send_qr. Only for an
+   * order already waiting for payment: starting a charge takes the model and a clear yes.
+   */
+  resendQr?: (p: { restaurantId: string; customerId: string }) => Promise<{ status: string }>;
   demo: boolean;
   demoChargeCents?: number;
   now?: () => Date;
@@ -100,7 +109,8 @@ const BURST_MS = 1200;
  * latest" check before the other was saved, send the menu, and then send its
  * own reply after the model returned. A short wait collapses the burst, a
  * per-customer lock keeps the sends in one run, and the menu is skipped when
- * this chat already got the image.
+ * this chat already got the image. A run whose message is no longer the latest
+ * stops without answering, unless it already sent the customer a charge.
  */
 export function createInboundHandler(deps: BotDeps) {
   const { repo, wa } = deps;
@@ -115,31 +125,37 @@ export function createInboundHandler(deps: BotDeps) {
     if (await repo.isPaused(customerId, now())) return;
 
     if (debounceMs > 0) await sleep(debounceMs);
-    if (!(await repo.isLatestInbound(customerId, msg.waMessageId))) return;
-    if (await repo.hasReplyAfter(customerId, msg.waMessageId)) return;
+
+    /** The customer wrote again or the owner stepped in, so this run should stay quiet. */
+    const superseded = async () => {
+      try {
+        if (await repo.isPaused(customerId, now())) return true;
+        return !(await repo.isLatestInbound(customerId, msg.waMessageId, msg.kind === "text"));
+      } catch (err) {
+        console.error("[bot] no se pudo revisar si la respuesta sigue vigente", err);
+        return false; // Better to answer twice than not at all.
+      }
+    };
+    if (await superseded()) return;
 
     let held = false;
     for (let attempt = 0; attempt < 40 && !held; attempt++) {
       if (attempt > 0) {
-        if (!(await repo.isLatestInbound(customerId, msg.waMessageId))) return;
         await sleep(retryMs);
+        if (await superseded()) return;
       }
       held = await repo.claimTurn(customerId, msg.waMessageId);
     }
-    if (!held) return;
-
-    const stillOurs = async () =>
-      (await repo.isLatestInbound(customerId, msg.waMessageId)) &&
-      !(await repo.hasReplyAfter(customerId, msg.waMessageId));
+    // Still not ours after ten seconds: the other run is stuck, or it was dropped because of this
+    // message and is slow to notice. Going on without the lock beats leaving the customer unanswered.
 
     const say = async (body: string, modelMessages?: ModelMessage[]) => {
-      if (!(await stillOurs())) return;
       const { waMessageId } = await wa.sendText(restaurant.waPhoneNumberId, msg.waId, body);
       await repo.saveOutbound({ restaurantId: restaurant.id, customerId, kind: "text", body, waMessageId, modelMessages });
     };
 
     try {
-      if (!(await stillOurs())) return;
+      if (await superseded()) return;
 
       try {
         await deps.reconcileExpired(restaurant.id);
@@ -152,7 +168,7 @@ export function createInboundHandler(deps: BotDeps) {
       const menu = await deps.currentMenu(restaurant.id);
       if (!menu) return say(NO_MENU_REPLY);
 
-      if (menu.imageUrl && (await stillOurs())) {
+      if (menu.imageUrl && !(await superseded())) {
         const since = new Date(now().getTime() - NEW_CONVERSATION_MS);
         const fresh = (await repo.countRecentInbound(customerId, since, msg.waMessageId)) === 0;
         const already = await repo.menuSentSince(customerId, since);
@@ -173,7 +189,7 @@ export function createInboundHandler(deps: BotDeps) {
         }
       }
 
-      if (!(await stillOurs())) return;
+      if (await superseded()) return;
 
       let reply: string;
       let turn: ModelMessage[] | undefined;
@@ -189,7 +205,6 @@ export function createInboundHandler(deps: BotDeps) {
           restaurant: {
             id: restaurant.id,
             name: restaurant.name,
-            tableCount: restaurant.tableCount ?? null,
             tone: restaurant.tone ?? null,
           },
           customerId,
@@ -199,23 +214,33 @@ export function createInboundHandler(deps: BotDeps) {
           now: now(),
           demo: deps.demo,
           demoChargeCents: deps.demoChargeCents,
+          superseded,
         }));
       } catch (err) {
+        if (err instanceof SupersededError) return;
         console.error(`[bot] el agente falló con el mensaje ${msg.waMessageId}`, err);
+        if (await superseded()) return;
         reply = ERROR_REPLY;
       }
 
       // The model often says the QR is in the chat and never calls send_qr, so no image goes out.
       const asked = msg.text ?? "";
-      if ((await stillOurs()) && QR_ASK.test(asked) && deps.requestQr) {
+      if (QR_ASK.test(asked) && deps.resendQr) {
         let status = sendQrStatus(turn);
         // A previous "sent" can mean Meta accepted an image the phone never showed.
         if (status === "sent" && QR_MISSING.test(asked)) status = "absent";
-        if (status === "absent") {
+        if (status === "absent" && !(await superseded())) {
           try {
-            const result = await deps.requestQr({ restaurantId: restaurant.id, customerId });
+            const result = await deps.resendQr({ restaurantId: restaurant.id, customerId });
             if (result.status === "sent") reply = QR_IMAGE_REPLY;
-            else {
+            else if (result.status === "no_order") {
+              // Nothing is waiting for payment, so the model's answer stands, unless it says the
+              // image is in the chat. That turn is not stored: the next one would believe it.
+              if (claimsQr(reply)) {
+                reply = QR_FAILED_REPLY;
+                turn = undefined;
+              }
+            } else {
               console.error(`[bot] el QR del cliente ${customerId} no salió: ${result.status}`);
               reply = QR_FAILED_REPLY;
             }

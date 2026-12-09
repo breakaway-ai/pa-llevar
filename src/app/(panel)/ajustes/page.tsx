@@ -7,7 +7,6 @@ import { serverDb } from "@/lib/db/server";
 import { whatsappStatus } from "@/lib/whatsapp/status";
 import { SignOutButton } from "../sign-out-button";
 import { RenameForm } from "./rename-form";
-import { TablesForm } from "./tables-form";
 import { ThanksForm } from "./thanks-form";
 import { ToneForm } from "./tone-form";
 
@@ -20,7 +19,7 @@ export default async function SettingsPage() {
     (await serverDb()).auth.getUser(),
     adminDb()
       .from("restaurants")
-      .select("thank_on_delivery, google_review_url, table_count, bot_tone")
+      .select("thank_on_delivery, google_review_url, bot_tone")
       .eq("id", restaurant.id)
       .single(),
   ]);
@@ -30,7 +29,7 @@ export default async function SettingsPage() {
     <div className="flex max-w-2xl flex-col gap-5">
       <PageHeader
         title="Ajustes"
-        lede="El nombre de tu fonda, cómo habla el bot, las mesas, el agradecimiento, el WhatsApp y tu cuenta."
+        lede="El nombre de tu fonda, cómo habla el bot, el agradecimiento, el WhatsApp y tu cuenta."
       />
 
       <section aria-labelledby="fonda" className="card flex flex-col gap-3 p-4 sm:p-5">
@@ -38,13 +37,6 @@ export default async function SettingsPage() {
           Tu fonda
         </h2>
         <RenameForm name={restaurant.name} />
-      </section>
-
-      <section aria-labelledby="mesas" className="card flex flex-col gap-3 p-4 sm:p-5">
-        <h2 id="mesas" className="font-display text-xl font-semibold text-barro-deep">
-          Mesas
-        </h2>
-        <TablesForm tableCount={prefs.data?.table_count ?? null} />
       </section>
 
       <section aria-labelledby="tono" className="card flex flex-col gap-3 p-4 sm:p-5">

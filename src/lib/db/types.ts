@@ -26,7 +26,7 @@ export type RestaurantRow = Base & {
   wa_connected_at: string | null;
   thank_on_delivery: boolean;
   google_review_url: string | null;
-  /** How many tables the fonda has. Null until the owner sets it in Ajustes. */
+  /** Unused: every order is to go. Kept because the column exists. */
   table_count: number | null;
   /** Voice preset. Null keeps the original cálido voice. */
   bot_tone: string | null;
@@ -98,7 +98,7 @@ export type OrderRow = Base & {
   status: OrderStatus;
   total_cents: number;
   paid_at: string | null;
-  /** Dine-in tab. Stays true while the bill is waiting, so an expired charge reopens the tab. */
+  /** Unused: there are no dine-in tabs. Kept because the column exists. */
   tab: boolean;
 };
 export type OrderItemRow = Base & {

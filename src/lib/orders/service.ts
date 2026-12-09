@@ -1,4 +1,3 @@
-import type { ServiceKind } from "@/lib/db/types";
 import { buildConcept, buildNumRef } from "@/lib/domain/concept";
 import { formatMXN } from "@/lib/domain/money";
 import { businessDay } from "@/lib/domain/time";
@@ -6,7 +5,6 @@ import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getT
 import { renderCodiQr } from "@/lib/pey/qr-image";
 import { WhatsAppError, type sendImageBytes, type sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
-import { validateTableLabel, type TableProblem } from "./table";
 
 export type OrdersDeps = {
   repo: OrdersRepo;
@@ -27,13 +25,6 @@ export type DraftResult =
       orderId: string;
       lines: { name: string; qty: number; subtotalCents: number; notes: string | null }[];
       totalCents: number;
-      missing: ("service" | "table")[];
-      /** Set when the table the customer gave is not one of the fonda's tables. */
-      tableError?: TableProblem;
-      /** How many tables the fonda has, or null when the owner has not set it. */
-      tableCount: number | null;
-      /** The round is on an open dine-in tab and the kitchen can already see it. */
-      onAccount: boolean;
     }
   | { ok: false; errors: { dishId: string; reason: "not_on_menu" | "sold_out" | "bad_qty" }[] };
 
@@ -75,32 +66,8 @@ function cleanNote(notes: string | undefined): string | null {
   return text.slice(0, NOTE_MAX);
 }
 
-/**
- * Mesa keeps the previous table when this call does not send a new one.
- * An invalid number is not stored, so a later confirm cannot charge the wrong table.
- */
-function resolveTable(
-  service: ServiceKind | null,
-  requested: string | undefined,
-  previous: string | null,
-  tableCount: number | null | undefined,
-): { label: string | null; problem?: TableProblem } {
-  if (service !== "mesa") return { label: null };
-  const raw = requested === undefined || requested.trim() === "" ? previous : requested;
-  if (!raw?.trim()) return { label: null };
-  const check = validateTableLabel(raw, tableCount);
-  if (!check.ok) return { label: null, problem: check.problem };
-  return { label: check.label };
-}
-
 /** How long past its expiry a charge is kept open when pey cannot say whether it was paid. */
 const LOOKUP_GRACE_MS = 60 * 60 * 1000;
-
-function missingFor(service: ServiceKind | null, tableLabel: string | null): ("service" | "table")[] {
-  if (!service) return ["service"];
-  if (service === "mesa" && !tableLabel) return ["table"];
-  return [];
-}
 
 export function createOrdersService(deps: OrdersDeps) {
   const { repo, pey, wa } = deps;
@@ -136,19 +103,15 @@ export function createOrdersService(deps: OrdersDeps) {
     });
   }
 
+  /** A draft nobody confirmed on the day it was started. */
+  const leftFromAnotherDay = (draft: Order) => businessDay(draft.createdAt) !== businessDay(now());
+
   /**
    * Creates or replaces the customer's draft. Prices always come from today's
-   * published menu, never from the caller. Service and table are kept from the
-   * previous call when not given again.
+   * published menu, never from the caller. Every order is to go.
    */
-  async function setDraft(
-    p: Ids & { items: DraftItem[]; service?: ServiceKind; tableLabel?: string; tab?: boolean },
-  ): Promise<DraftResult> {
-    const [menu, restaurant] = await Promise.all([
-      repo.currentMenu(p.restaurantId, businessDay(now())),
-      repo.getRestaurant(p.restaurantId),
-    ]);
-    if (!restaurant) throw new Error(`Restaurante ${p.restaurantId} no existe`);
+  async function setDraft(p: Ids & { items: DraftItem[] }): Promise<DraftResult> {
+    const menu = await repo.currentMenu(p.restaurantId, businessDay(now()));
     const dishes = new Map((menu?.dishes ?? []).map((d) => [d.id, d]));
 
     const errors: Extract<DraftResult, { ok: false }>["errors"] = [];
@@ -172,39 +135,19 @@ export function createOrdersService(deps: OrdersDeps) {
     if (errors.length > 0 || !menu) return { ok: false, errors };
 
     const draft =
-      (await repo.findOrder(p.restaurantId, p.customerId, "on_account")) ??
       (await repo.findOrder(p.restaurantId, p.customerId, "draft")) ??
       (await repo.createDraft({ restaurantId: p.restaurantId, customerId: p.customerId, menuId: menu.menuId }));
 
-    const service = p.service ?? draft.service;
-    const table = resolveTable(service, p.tableLabel, draft.tableLabel, restaurant.tableCount);
     const totalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.qty, 0);
-    const missing = missingFor(service, table.label);
-    // A mesa tab stays open across rounds. Para llevar never opens one. An explicit
-    // tab:false, or switching to llevar, takes the ticket off the kitchen board.
-    const wantsTab =
-      service === "mesa" &&
-      missing.length === 0 &&
-      !table.problem &&
-      (p.tab === true || (draft.status === "on_account" && p.tab !== false));
     await repo.saveDraft(draft.id, {
       menuId: menu.menuId,
-      service,
-      tableLabel: table.label,
+      service: "llevar",
+      tableLabel: null,
       totalCents,
       lines,
-      tab: wantsTab,
+      // The kitchen's board lists today's orders, so a draft from another day takes today's date.
+      ...(leftFromAnotherDay(draft) ? { createdAt: now() } : {}),
     });
-
-    let onAccount = draft.status === "on_account";
-    if (wantsTab && draft.status === "draft") {
-      onAccount = await repo.moveOrder(draft.id, ["draft"], "on_account");
-    } else if (!wantsTab && draft.status === "on_account") {
-      await repo.moveOrder(draft.id, ["on_account"], "draft");
-      onAccount = false;
-    } else {
-      onAccount = wantsTab;
-    }
 
     return {
       ok: true,
@@ -216,37 +159,22 @@ export function createOrdersService(deps: OrdersDeps) {
         notes: l.notes,
       })),
       totalCents,
-      missing,
-      ...(table.problem ? { tableError: table.problem } : {}),
-      tableCount: restaurant.tableCount ?? null,
-      onAccount,
     };
   }
 
-  /** The order that can be charged: an open tab, or a pay-first draft. */
-  async function billable(p: Ids): Promise<Order | null> {
-    return (
-      (await repo.findOrder(p.restaurantId, p.customerId, "on_account")) ??
-      (await repo.findOrder(p.restaurantId, p.customerId, "draft"))
-    );
-  }
-
-  /** Where a failed or expired charge returns. Tabs go back to the kitchen. */
-  function unwind(order: Order): "draft" | "on_account" {
-    return order.tab || order.status === "on_account" ? "on_account" : "draft";
-  }
-
   async function incomplete(draft: Order): Promise<string[]> {
-    const missing: string[] = missingFor(draft.service, draft.tableLabel);
-    if (draft.totalCents <= 0 || (await repo.getLines(draft.id)).length === 0) missing.unshift("items");
-    return missing;
+    return draft.totalCents <= 0 || (await repo.getLines(draft.id)).length === 0 ? ["items"] : [];
   }
 
   /**
-   * Whether the draft no longer matches today's menu: another day's menu, or a
-   * dish that was removed, sold out or repriced after the total was quoted.
+   * Whether the draft has to be quoted again: started on another day or to eat in, another
+   * day's menu, or a dish that was removed, sold out or repriced after the total was quoted.
    */
   async function stale(draft: Order): Promise<boolean> {
+    // A menu can be published again on another day and keep its id.
+    if (leftFromAnotherDay(draft)) return true;
+    // Put together while the fondas still took orders to eat in.
+    if (draft.service !== "llevar") return true;
     const menu = await repo.currentMenu(draft.restaurantId, businessDay(now()));
     if (!menu || menu.menuId !== draft.menuId) return true;
     const dishes = new Map(menu.dishes.map((d) => [d.id, d]));
@@ -262,7 +190,7 @@ export function createOrdersService(deps: OrdersDeps) {
    */
   async function reclaim(orderId: string): Promise<void> {
     try {
-      await repo.moveOrder(orderId, ["expired", "on_account"], "awaiting_payment");
+      await repo.moveOrder(orderId, ["expired"], "awaiting_payment");
     } catch (err) {
       console.error(`[orders] no se pudo reactivar el pedido ${orderId}`, err);
     }
@@ -281,7 +209,7 @@ export function createOrdersService(deps: OrdersDeps) {
     const pending = await repo.findOrder(p.restaurantId, p.customerId, "awaiting_payment");
     if (pending) return { status: "already_pending", orderNumber: pending.number };
 
-    const draft = await billable(p);
+    const draft = await repo.findOrder(p.restaurantId, p.customerId, "draft");
     if (!draft) return { status: "no_draft" };
     const missing = await incomplete(draft);
     if (missing.length > 0) return { status: "incomplete", missing };
@@ -290,9 +218,8 @@ export function createOrdersService(deps: OrdersDeps) {
     const { restaurant, customer } = await parties(p);
     if (!customer.phone10) return { status: "no_mexican_phone" };
 
-    const from = draft.status === "on_account" ? "on_account" : "draft";
     // Claim the order before calling pey, so two confirmations in a row cannot both charge.
-    if (!(await repo.moveOrder(draft.id, [from], "awaiting_payment"))) {
+    if (!(await repo.moveOrder(draft.id, ["draft"], "awaiting_payment"))) {
       return { status: "already_pending", orderNumber: draft.number };
     }
     const amountCents = amountFor(draft);
@@ -315,7 +242,7 @@ export function createOrdersService(deps: OrdersDeps) {
       });
       await reclaim(draft.id);
     } catch (err) {
-      await repo.moveOrder(draft.id, ["awaiting_payment"], unwind(draft));
+      await repo.moveOrder(draft.id, ["awaiting_payment"], "draft");
       if (err instanceof PeyError) {
         console.error(`[orders] cobro push del pedido ${draft.id} rechazado: ${err.status} ${err.type}: ${err.message}`);
         return { status: "pey_error", type: err.type };
@@ -327,18 +254,19 @@ export function createOrdersService(deps: OrdersDeps) {
 
   /**
    * Sends a CoDi QR for the order awaiting payment, or for a complete draft
-   * (the way to pay for numbers that cannot receive the push).
+   * (the way to pay for numbers that cannot receive the push). With `onlyPending`
+   * a draft is left alone, because nobody said the customer confirmed it.
    */
-  async function requestQr(p: Ids): Promise<QrResult> {
+  async function requestQr(p: Ids, opts: { onlyPending?: boolean } = {}): Promise<QrResult> {
     await reconcileExpired(p.restaurantId);
     let order = await repo.findOrder(p.restaurantId, p.customerId, "awaiting_payment");
     let claimed = false;
     if (!order) {
-      const draft = await billable(p);
+      if (opts.onlyPending) return { status: "no_order" };
+      const draft = await repo.findOrder(p.restaurantId, p.customerId, "draft");
       if (!draft || (await incomplete(draft)).length > 0) return { status: "no_order" };
       if (await stale(draft)) return { status: "stale" };
-      const from = draft.status === "on_account" ? "on_account" : "draft";
-      if (!(await repo.moveOrder(draft.id, [from], "awaiting_payment"))) return { status: "no_order" };
+      if (!(await repo.moveOrder(draft.id, ["draft"], "awaiting_payment"))) return { status: "no_order" };
       order = draft;
       claimed = true;
     }
@@ -371,7 +299,7 @@ export function createOrdersService(deps: OrdersDeps) {
       });
     } catch (err) {
       if (claimed && !(await repo.hasPendingCharge(order.id))) {
-        await repo.moveOrder(order.id, ["awaiting_payment"], unwind(order));
+        await repo.moveOrder(order.id, ["awaiting_payment"], "draft");
       }
       if (err instanceof PeyError) {
         console.error(`[orders] QR del pedido ${order.id} rechazado: ${err.status} ${err.type}: ${err.message}`);
@@ -479,8 +407,7 @@ export function createOrdersService(deps: OrdersDeps) {
         }
         await repo.setChargeStatus(charge.id, "expired");
         if (!(await repo.hasPendingCharge(charge.orderId))) {
-          const order = await repo.getOrder(charge.orderId);
-          await repo.moveOrder(charge.orderId, ["awaiting_payment"], order?.tab ? "on_account" : "expired");
+          await repo.moveOrder(charge.orderId, ["awaiting_payment"], "expired");
         }
         expired += 1;
       } catch (err) {
@@ -491,8 +418,7 @@ export function createOrdersService(deps: OrdersDeps) {
     // claiming the order and creating its charge) would block the customer forever.
     for (const orderId of await repo.awaitingWithoutPendingCharge(restaurantId)) {
       try {
-        const order = await repo.getOrder(orderId);
-        await repo.moveOrder(orderId, ["awaiting_payment"], order?.tab ? "on_account" : "expired");
+        await repo.moveOrder(orderId, ["awaiting_payment"], "expired");
       } catch (err) {
         console.error(`[orders] no se pudo vencer el pedido ${orderId}`, err);
       }

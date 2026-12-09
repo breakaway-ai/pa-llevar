@@ -3,7 +3,7 @@ export const BOT_TONES = [
   {
     id: "calido",
     label: "Cálido",
-    example: "Hola, soy de la fonda. Hoy hay torta de milanesa en $60. ¿Te la preparo para aquí o para llevar?",
+    example: "Hola, soy de la fonda. Hoy hay torta de milanesa en $60. ¿Te la preparo para llevar?",
   },
   {
     id: "amiguero",
@@ -13,7 +13,7 @@ export const BOT_TONES = [
   {
     id: "formal",
     label: "Formal",
-    example: "Buenas tardes. Con gusto tomo su pedido. La torta de milanesa está en $60. ¿La prefiere en mesa o para llevar?",
+    example: "Buenas tardes. Con gusto tomo su pedido. La torta de milanesa está en $60. ¿Se la preparo para llevar?",
   },
   {
     id: "relajado",

@@ -43,7 +43,7 @@ export function ToneForm({ tone }: { tone: string | null }) {
         ))}
       </fieldset>
       <p className="text-sm text-cacao-suave">
-        Así le habla el bot a tus clientes. No cambia los precios, ni cuándo cobra, ni las cuentas abiertas.
+        Así le habla el bot a tus clientes. No cambia los precios ni cuándo cobra.
       </p>
       {message ? (
         message.ok ? (
