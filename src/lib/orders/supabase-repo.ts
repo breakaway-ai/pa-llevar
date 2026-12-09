@@ -19,6 +19,7 @@ function toOrder(row: OrderRow): Order {
     tableLabel: row.table_label,
     status: row.status,
     totalCents: row.total_cents,
+    tab: row.tab,
   };
 }
 
@@ -138,9 +139,10 @@ export function supabaseOrdersRepo(): OrdersRepo {
           service: p.service,
           table_label: p.tableLabel,
           total_cents: p.totalCents,
+          tab: p.tab,
         })
         .eq("id", orderId)
-        .eq("status", "draft");
+        .in("status", ["draft", "on_account"]);
       if (order.error) fail("No se pudo actualizar el pedido", order.error);
       const cleared = await db.from("order_items").delete().eq("order_id", orderId);
       if (cleared.error) fail("No se pudieron reemplazar los platillos del pedido", cleared.error);

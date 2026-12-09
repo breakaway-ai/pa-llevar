@@ -43,6 +43,7 @@ export function memoryOrdersRepo(seed: {
         tableLabel: null,
         status: "draft",
         totalCents: 0,
+        tab: false,
       };
       orders.push(order);
       return { ...order };
@@ -53,6 +54,7 @@ export function memoryOrdersRepo(seed: {
       order.service = p.service;
       order.tableLabel = p.tableLabel;
       order.totalCents = p.totalCents;
+      order.tab = p.tab;
       lines.set(orderId, p.lines);
     },
     async getLines(orderId) {
@@ -67,7 +69,7 @@ export function memoryOrdersRepo(seed: {
           o.restaurantId === order.restaurantId &&
           o.customerId === order.customerId &&
           o.status === to &&
-          (to === "draft" || to === "awaiting_payment"),
+          (to === "draft" || to === "on_account" || to === "awaiting_payment"),
       );
       if (clash) throw new Error("unique violation");
       order.status = to;

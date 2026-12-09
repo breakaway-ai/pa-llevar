@@ -28,7 +28,7 @@ export type HistoryEntry = {
 };
 
 export type AgentContext = {
-  restaurant: { id: string; name: string; tableCount?: number | null };
+  restaurant: { id: string; name: string; tableCount?: number | null; tone?: string | null };
   customerId: string;
   menu: MenuForBot;
   history: HistoryEntry[];
@@ -70,7 +70,7 @@ export function orderTools(orders: AgentOrders) {
   return {
     set_order: tool({
       description:
-        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, notas, el total y los datos que faltan. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo, y cuando diga si es para mesa o para llevar. Si responde tableError, esa mesa no existe.",
+        "Guarda el pedido del cliente y devuelve sus líneas con subtotales, notas, el total y los datos que faltan. Reemplaza el pedido anterior, así que manda siempre la lista completa de platillos. Llámala cada vez que el cliente pida, cambie o quite algo, y cuando diga si es para mesa o para llevar. Si responde tableError, esa mesa no existe. Con tab true, una mesa completa pasa a la cocina en cuenta (onAccount) y no se cobra todavía.",
       inputSchema: z.object({
         items: z
           .array(
@@ -94,6 +94,12 @@ export function orderTools(orders: AgentOrders) {
           .describe(
             "Número de mesa, solo cuando service es mesa. Si la fonda tiene mesas configuradas, tiene que estar en ese rango.",
           ),
+        tab: z
+          .boolean()
+          .nullish()
+          .describe(
+            "true si come en mesa y abre cuenta o sigue agregando a su cuenta. false si va a pagar este pedido ahora. Omítelo si todavía no lo dice. Nunca true para llevar.",
+          ),
       }),
       contextSchema: customerContext,
       execute: logged("set_order", async (input: SetOrderInput, ids) => {
@@ -102,6 +108,7 @@ export function orderTools(orders: AgentOrders) {
           items: input.items.map((i) => ({ dishId: i.dish_id, qty: i.qty, notes: i.notes ?? undefined })),
           service: input.service ?? undefined,
           tableLabel: input.table == null ? undefined : String(input.table),
+          tab: input.tab === true ? true : input.tab === false ? false : undefined,
         });
         if (!result.ok) return result;
         // Amounts come formatted so the model quotes them instead of doing arithmetic.
@@ -114,7 +121,7 @@ export function orderTools(orders: AgentOrders) {
     }),
     confirm_and_charge: tool({
       description:
-        "Cierra el pedido y manda la solicitud de cobro CoDi a la app del banco del cliente. Llámala solo después de que el cliente haya confirmado con un sí claro el pedido y el total.",
+        "Cierra el pedido y manda un solo cobro CoDi a la app del banco del cliente, por el total. Llámala solo después de un sí claro. En una cuenta abierta, solo cuando pidió la cuenta y confirmó el total.",
       inputSchema: z.object({}),
       contextSchema: customerContext,
       execute: logged("confirm_and_charge", (_: unknown, ids) => orders.confirmAndCharge(ids)),
@@ -133,6 +140,7 @@ type SetOrderInput = {
   items: { dish_id: string; qty: number; notes?: string | null }[];
   service?: "mesa" | "llevar" | null;
   table?: string | number | null;
+  tab?: boolean | null;
 };
 
 /** The ordering agent for one customer: Claude through AI Gateway, with the three order tools. */
@@ -147,6 +155,7 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps) {
         demo: ctx.demo,
         demoChargeCents: ctx.demoChargeCents,
         tableCount: ctx.restaurant.tableCount,
+        tone: ctx.restaurant.tone,
       }),
       // Tools and this prompt are the same for every customer of the day, so they cache.
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },

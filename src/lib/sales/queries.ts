@@ -1,6 +1,6 @@
 import { adminDb } from "@/lib/db/admin";
 import { addDays, businessDay, businessDayStart } from "@/lib/domain/time";
-import { LIST_PAGE_SIZE, clampPage, emptyPage, pageCount, type Page } from "@/lib/panel/page";
+import { CUSTOMER_PAGE_SIZE, clampPage, emptyPage, pageCount, type Page } from "@/lib/panel/page";
 import { customerLabel } from "@/lib/panel/queries";
 
 export type PaidOrder = {
@@ -117,11 +117,11 @@ export async function customerStatsPage(restaurantId: string, page: number): Pro
   if (counted.error) throw new Error(`No se pudieron leer los clientes: ${counted.error.message}`);
   const total = counted.count ?? 0;
   if (total === 0) return emptyPage();
-  const safePage = clampPage(page, total, LIST_PAGE_SIZE);
+  const safePage = clampPage(page, total, CUSTOMER_PAGE_SIZE);
   const { data, error } = await db.rpc("customer_stats_page", {
     p_restaurant: restaurantId,
-    p_limit: LIST_PAGE_SIZE,
-    p_offset: (safePage - 1) * LIST_PAGE_SIZE,
+    p_limit: CUSTOMER_PAGE_SIZE,
+    p_offset: (safePage - 1) * CUSTOMER_PAGE_SIZE,
   });
   if (error) throw new Error(`No se pudieron leer los clientes: ${error.message}`);
   return {
@@ -132,7 +132,7 @@ export async function customerStatsPage(restaurantId: string, page: number): Pro
       lastOrderAt: row.last_order_at,
     })),
     page: safePage,
-    pages: pageCount(total, LIST_PAGE_SIZE),
+    pages: pageCount(total, CUSTOMER_PAGE_SIZE),
     total,
   };
 }

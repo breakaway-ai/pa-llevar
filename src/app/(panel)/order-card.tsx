@@ -3,6 +3,7 @@ import { formatTime } from "@/lib/domain/time";
 import type { BoardOrder } from "@/lib/panel/queries";
 
 export const STATUS: Record<BoardOrder["status"], { label: string; tone: string }> = {
+  on_account: { label: "En cuenta", tone: "bg-adobe text-papel" },
   awaiting_payment: { label: "Esperando pago", tone: "bg-maiz text-maiz-deep" },
   paid: { label: "Pagado", tone: "bg-cilantro text-papel" },
   delivered: { label: "Entregado", tone: "bg-line text-cacao" },
@@ -18,6 +19,7 @@ export function serviceLabel(order: Pick<BoardOrder, "service" | "tableLabel">):
 
 /** Rubber-stamp colors: ink and border share the status color, the paper stays white. */
 const STAMP: Record<BoardOrder["status"], string> = {
+  on_account: "border-adobe text-adobe",
   awaiting_payment: "border-maiz-deep text-maiz-deep",
   paid: "border-cilantro text-cilantro",
   delivered: "border-cacao-tenue text-cacao-suave",
