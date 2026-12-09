@@ -51,10 +51,6 @@ Todo lo de la entrega está enlazado desde aquí. El número de WhatsApp del bot
 | Integrantes | [docs/entrega/integrantes.md](docs/entrega/integrantes.md) |
 | Índice de la entrega | [docs/entrega/README.md](docs/entrega/README.md) |
 
-<p align="center">
-  <img src="docs/readme/cocinera.png" alt="La cocinera de la fonda." width="220">
-</p>
-
 ### Documentación del proyecto
 
 | Qué | Dónde |
