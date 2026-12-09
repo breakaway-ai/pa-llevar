@@ -40,7 +40,6 @@ No hay login con Google. No agregues «Continuar con Google» ni pidas configura
 | Pausa por `smb_message_echoes` y por el panel | `src/lib/whatsapp/inbound.ts`, `src/lib/whatsapp/repo.ts`, `src/app/(panel)/conversaciones/` |
 | Login por correo y primera fonda | `src/app/login/`, `src/app/onboarding/` |
 | Migraciones | `supabase/migrations/0002_whatsapp_pause.sql`, `0004_bot_model_messages.sql` (turnos del bot) |
-| Configuración a mano | `docs/configuracion-meta-embedded-signup.md` |
 | Probar sin pey | `docs/pruebas-modo-mock.md` |
 
 Los tipos de `src/lib/db/types.ts` se mantienen a mano. Si cambias una columna, actualiza ese archivo y agrega una migración nueva; no reescribas `0001_init.sql`.
