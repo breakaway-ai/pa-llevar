@@ -40,6 +40,10 @@ En la demo del hackatón cada pedido se cobra a un centavo.
   <img src="docs/readme/serape.png" alt="" width="100%">
 </p>
 
+<p align="center">
+  <img src="docs/readme/talavera.png" alt="Cenefa de talavera." width="100%">
+</p>
+
 ## Entrega del Hackatón México 2026
 
 Todo lo de la entrega está enlazado desde aquí. El número de WhatsApp del bot, el usuario y la contraseña de prueba no están en este repositorio: se entregan al enviar el proyecto, solo para el jurado.
