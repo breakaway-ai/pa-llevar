@@ -4,6 +4,10 @@
 
 # Pa' llevar
 
+<p align="center">
+  <img src="docs/readme/cazuela.svg" alt="Cazuela de barro con vapor." width="96">
+</p>
+
 Un bot de WhatsApp con inteligencia artificial que toma los pedidos de una fonda y los cobra con CoDi, más un panel web para la cocina. Hecho para el Hackatón México 2026.
 
 - La dueña sube una foto del menú del día y la IA extrae platillos y precios.
