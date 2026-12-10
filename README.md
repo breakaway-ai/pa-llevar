@@ -40,7 +40,7 @@ Todo lo de la entrega está enlazado desde aquí. El número de WhatsApp del bot
 | --- | --- |
 | Demo pública | https://pa-llevar-five.vercel.app |
 | Panel de la fonda | https://pa-llevar-five.vercel.app/login |
-| Video de demostración | [Pa llevar.mp4 en Google Drive](https://drive.google.com/file/d/1R4GKVz1qAjJYQvGp2rJ4kTpvSGBIgNnO/view?usp=sharing) |
+| Video de demostración | [Pa llevar.mp4 en Google Drive](https://drive.google.com/file/d/1ykdH4mquvxjwGRTXKkkhbuyzmAYTgS9q/view?usp=sharing) |
 | Descripción del proyecto | [docs/entrega/descripcion.md](docs/entrega/descripcion.md) |
 | Instrucciones para probarlo | [docs/entrega/instrucciones-de-prueba.md](docs/entrega/instrucciones-de-prueba.md) |
 | Componentes previos y de terceros | [docs/entrega/componentes.md](docs/entrega/componentes.md) |
