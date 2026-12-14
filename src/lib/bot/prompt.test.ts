@@ -7,8 +7,10 @@ const menu: MenuForBot = {
   dishes: [{ id: "dish-torta", name: "Torta", description: "", priceCents: 6000, available: true }],
 };
 
+const collector = { holderName: "María López", clabeLast4: "5713" };
+
 it("tells the customer the real demo amount, whatever it is configured to", () => {
-  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: true, demoChargeCents: 100 });
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: true, demoChargeCents: 100, collector });
   expect(prompt).toContain("$1.00");
   expect(prompt).not.toContain("$0.01");
 });
@@ -35,8 +37,18 @@ it("keeps the charging rules when the owner picks a voice", () => {
 });
 
 it("asks for a clear yes before sending a QR", () => {
-  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false });
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: false, collector });
   expect(prompt).toContain("pídele que lo confirme antes de llamarla");
+  expect(prompt).toContain("María López, CLABE terminación 5713");
+  expect(prompt).toContain("antes de pedir el sí");
+});
+
+it("does not offer CoDi or a QR when the CLABE is not active", () => {
+  const prompt = buildSystemPrompt({ restaurantName: "Fonda", menu, demo: true, demoChargeCents: 1 });
+  expect(prompt).toContain("paga en la caja");
+  expect(prompt).toContain("No llames a send_qr");
+  expect(prompt).not.toContain("CLABE terminación");
+  expect(prompt).not.toContain("demostración");
 });
 
 it("tells the bot that payment and thank-you texts were sent by the system", () => {

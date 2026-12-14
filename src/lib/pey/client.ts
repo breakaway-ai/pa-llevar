@@ -31,6 +31,7 @@ function logPeyFailure(method: string, path: string, status: number, type: strin
             "phoneNumber" in body && typeof body.phoneNumber === "string"
               ? `***${body.phoneNumber.slice(-4)}`
               : undefined,
+          clabe: "clabe" in body ? "[redactada]" : undefined,
         }
       : undefined;
   const safe = message.replace(/Bearer\s+\S+/gi, "Bearer [redactado]").replace(/whsec_\S+/g, "whsec_[redactado]");
@@ -73,8 +74,15 @@ export type ChargeParams = {
   concept: string;
   numRef: string;
   metadata: Record<string, string>;
-  bankAccountId?: string;
+  /** pey id of the receiver's CLABE. A charge without it would land on the API key's account. */
+  bankAccountId: string;
 };
+
+function requireBankAccountId(id: string): string {
+  const trimmed = id.trim();
+  if (!trimmed) throw new PeyError(400, "MISSING_BANK_ACCOUNT", "El cobro necesita bankAccountId");
+  return trimmed;
+}
 
 /** 1×1 PNG so a mock QR still has an image the order flow can send. */
 export const MOCK_QR_PNG_BASE64 =
@@ -84,6 +92,7 @@ export const MOCK_QR_PNG_BASE64 =
 export async function createPush(
   p: ChargeParams & { phone10: string },
 ): Promise<{ transactionId: string; codiId: string }> {
+  const bankAccountId = requireBankAccountId(p.bankAccountId);
   if (peyMode() === "mock") {
     const transactionId = `mock_pn_${crypto.randomUUID()}`;
     return { transactionId, codiId: transactionId };
@@ -95,7 +104,7 @@ export async function createPush(
     expiration: CHARGE_TTL_SECONDS,
     numRef: p.numRef,
     metadata: p.metadata,
-    ...(p.bankAccountId ? { bankAccountId: p.bankAccountId } : {}),
+    bankAccountId,
   });
   return { transactionId: res.transactionId, codiId: res.codiId };
 }
@@ -104,6 +113,7 @@ export async function createPush(
 export async function createQr(
   p: ChargeParams,
 ): Promise<{ qrId: string; qrImageBase64: string | null; qrString: string }> {
+  const bankAccountId = requireBankAccountId(p.bankAccountId);
   if (peyMode() === "mock") {
     return { qrId: `mock_qr_${crypto.randomUUID()}`, qrImageBase64: MOCK_QR_PNG_BASE64, qrString: "mock-codi-qr" };
   }
@@ -114,7 +124,7 @@ export async function createQr(
     numRef: p.numRef,
     generateImage: true,
     metadata: p.metadata,
-    ...(p.bankAccountId ? { bankAccountId: p.bankAccountId } : {}),
+    bankAccountId,
   });
   return { qrId: res.id, qrImageBase64: res.qrImage ?? null, qrString: res.qrString };
 }
@@ -126,4 +136,49 @@ export async function getTransaction(id: string): Promise<{ status: "PENDING" | 
     `/transaction/${encodeURIComponent(id)}`,
   );
   return { status: res.status, amountCents: pesosToCents(res.amount) };
+}
+
+export type BankAccount = {
+  id: string;
+  codiStatus: "PENDING" | "PROCESSING" | "ACTIVE" | "ERROR";
+  errorMessage?: string;
+};
+
+function readCodiStatus(value: unknown): BankAccount["codiStatus"] {
+  if (value === "PENDING" || value === "PROCESSING" || value === "ACTIVE" || value === "ERROR") return value;
+  throw new PeyError(502, "INVALID_RESPONSE", "pey devolvió un estado de CLABE desconocido");
+}
+
+function readAccount(json: { id?: unknown; codiStatus?: unknown; errorMessage?: unknown }, fallbackId?: string): BankAccount {
+  const id = typeof json.id === "string" && json.id ? json.id : fallbackId;
+  if (!id) throw new PeyError(502, "INVALID_RESPONSE", "pey devolvió una cuenta sin id");
+  const errorMessage = typeof json.errorMessage === "string" ? json.errorMessage : undefined;
+  return { id, codiStatus: readCodiStatus(json.codiStatus), ...(errorMessage ? { errorMessage } : {}) };
+}
+
+/**
+ * Registers the fonda's CLABE with pey (`POST /bank-account`). The caller stores
+ * the id, the last 4 and the holder name, never the full CLABE.
+ */
+export async function createBankAccount(input: { alias: string; name: string; clabe: string }): Promise<BankAccount> {
+  if (peyMode() === "mock") {
+    return { id: `mock_ba_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`, codiStatus: "ACTIVE" };
+  }
+  const res = await request<{ id?: unknown; codiStatus?: unknown; errorMessage?: unknown }>("POST", "/bank-account", {
+    alias: input.alias,
+    name: input.name,
+    clabe: input.clabe,
+    entity: "PERSON",
+  });
+  return readAccount(res);
+}
+
+/** Current CoDi registration of a bank account (`GET /bank-account/{id}`). Does not return the CLABE. */
+export async function getBankAccount(id: string): Promise<BankAccount> {
+  if (peyMode() === "mock") return { id, codiStatus: "ACTIVE" };
+  const res = await request<{ id?: unknown; codiStatus?: unknown; errorMessage?: unknown; clabe?: unknown }>(
+    "GET",
+    `/bank-account/${encodeURIComponent(id)}`,
+  );
+  return readAccount(res, id);
 }

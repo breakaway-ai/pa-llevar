@@ -5,6 +5,7 @@ import type { BoardOrder } from "@/lib/panel/queries";
 export const STATUS: Record<BoardOrder["status"], { label: string; tone: string }> = {
   on_account: { label: "En cuenta", tone: "bg-adobe text-papel" },
   awaiting_payment: { label: "Esperando pago", tone: "bg-maiz text-maiz-deep" },
+  pay_at_counter: { label: "En caja", tone: "bg-maiz text-maiz-deep" },
   paid: { label: "Pagado", tone: "bg-cilantro text-papel" },
   delivered: { label: "Entregado", tone: "bg-line text-cacao" },
   expired: { label: "Sin pagar", tone: "bg-chile-soft text-chile" },
@@ -21,6 +22,7 @@ export function serviceLabel(order: Pick<BoardOrder, "service" | "tableLabel">):
 const STAMP: Record<BoardOrder["status"], string> = {
   on_account: "border-adobe text-adobe",
   awaiting_payment: "border-maiz-deep text-maiz-deep",
+  pay_at_counter: "border-maiz-deep text-maiz-deep",
   paid: "border-cilantro text-cilantro",
   delivered: "border-cacao-tenue text-cacao-suave",
   expired: "border-chile text-chile",

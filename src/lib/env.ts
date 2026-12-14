@@ -155,6 +155,11 @@ export function requirePeyWebhookSecret(source: Source = process.env): string {
   return requireKeys(source, ["PEY_WEBHOOK_SECRET"]).PEY_WEBHOOK_SECRET;
 }
 
+/** Bearer for /api/cron/clabe-status. Empty means that route answers 503. */
+export function cronSecret(source: Source = process.env): string | null {
+  return present(source, "CRON_SECRET") ?? null;
+}
+
 export function requireWhatsAppToken(source: Source = process.env): string {
   return requireKeys(source, ["WHATSAPP_TOKEN"]).WHATSAPP_TOKEN;
 }

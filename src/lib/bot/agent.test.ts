@@ -127,8 +127,16 @@ describe("runAgent", () => {
     await runAgent(ctx, { model: normal.model, orders: fakeOrders() });
     expect(system(normal.calls[0])[0]).not.toMatch(/demostración/i);
     const demo = scripted(text("Hola"));
-    await runAgent({ ...ctx, demo: true, demoChargeCents: 1 }, { model: demo.model, orders: fakeOrders() });
-    expect(system(demo.calls[0])[0]).toMatch(/cargo real será de \$0\.01/);
+    await runAgent(
+      {
+        ...ctx,
+        demo: true,
+        demoChargeCents: 1,
+        restaurant: { ...ctx.restaurant, collector: { holderName: "María López", clabeLast4: "5713" } },
+      },
+      { model: demo.model, orders: fakeOrders() },
+    );
+    expect(system(demo.calls[0])[0]).toMatch(/cobro de demostración es de \$0\.01/);
   });
 
   it("charges and sends the QR through the service", async () => {

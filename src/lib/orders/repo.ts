@@ -1,14 +1,38 @@
-import type { ChargeKind, ChargeStatus, OrderStatus, ServiceKind } from "@/lib/db/types";
+import type { ChargeKind, ChargeStatus, CodiStatus, OrderStatus, ServiceKind } from "@/lib/db/types";
 
 export type Restaurant = {
   id: string;
   name: string;
   waPhoneNumberId: string | null;
   bankAccountId: string | null;
+  codiStatus: CodiStatus | null;
+  accountHolderName: string | null;
+  clabeLast4: string | null;
   /** Send a thank-you when an order is delivered. */
   thankOnDelivery?: boolean;
   googleReviewUrl?: string | null;
 };
+
+/** CoDi only when pey already marked this fonda's own CLABE as ACTIVE. */
+export function activeCollector(restaurant: Restaurant): {
+  bankAccountId: string;
+  holderName: string;
+  clabeLast4: string;
+} | null {
+  if (
+    restaurant.codiStatus !== "ACTIVE" ||
+    !restaurant.bankAccountId ||
+    !restaurant.accountHolderName ||
+    !restaurant.clabeLast4
+  ) {
+    return null;
+  }
+  return {
+    bankAccountId: restaurant.bankAccountId,
+    holderName: restaurant.accountHolderName,
+    clabeLast4: restaurant.clabeLast4,
+  };
+}
 
 export type Customer = { id: string; waId: string; phone10: string | null };
 
@@ -52,7 +76,11 @@ export type OrdersRepo = {
   getCustomer(id: string): Promise<Customer | null>;
   /** The published menu of that business day, if any. */
   currentMenu(restaurantId: string, businessDay: string): Promise<{ menuId: string; dishes: MenuDish[] } | null>;
-  findOrder(restaurantId: string, customerId: string, status: "draft" | "awaiting_payment"): Promise<Order | null>;
+  findOrder(
+    restaurantId: string,
+    customerId: string,
+    status: "draft" | "awaiting_payment" | "pay_at_counter",
+  ): Promise<Order | null>;
   getOrder(id: string): Promise<Order | null>;
   createDraft(p: { restaurantId: string; customerId: string; menuId: string }): Promise<Order>;
   saveDraft(

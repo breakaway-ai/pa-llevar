@@ -25,19 +25,21 @@ Datos de acceso:
 
 1. Escríbele al bot: **"Hola, ¿qué hay de comer hoy?"**. Te responde con el menú del día.
 2. Pide con tus palabras, por ejemplo: **"Quiero dos chilaquiles verdes y un agua de jamaica"**.
-3. El bot repite el pedido, para llevar, con el total y pide confirmación. Contesta **"sí"**.
+3. El bot repite el pedido, para llevar, con el total, y te dice quién cobra: el nombre del titular y la CLABE terminación. También te dice que el cobro de demostración es de **$0.01**. Contesta **"sí"**.
 
 Puedes probar que entiende lenguaje natural: cambia de opinión ("mejor quita el agua"), pregunta ("¿qué lleva la torta?") o pide algo que no está en el menú.
 
 ## 3. Paga con CoDi
 
-1. Al confirmar, llega una **notificación de cobro CoDi** a la app de tu banco por **$0.01**. El concepto dice "DEMO" y el número de pedido.
+1. Al confirmar, llega una **notificación de cobro CoDi** a la app de tu banco por **$0.01**. El concepto dice "DEMO" y el número de pedido. El dinero entra a la CLABE de la fonda, la que el bot te nombró.
 2. Ábrela y autoriza el pago.
 3. En unos segundos el bot te escribe **"✅ Pago recibido"** con tu número de pedido.
 
-**Si no te llega la notificación** (tu número no está ligado a CoDi o tu banco tarda): escribe **"mándame el QR"**. El bot envía un código QR CoDi. Escanéalo desde la app de tu banco, o desde otro celular.
+**Si no te llega la notificación** (tu número no está ligado a CoDi o tu banco tarda): escribe **"mándame el QR"**. El bot envía un código QR CoDi. La imagen dice quién cobra y que el cobro de demostración es de $0.01. Escanéalo desde la app de tu banco, o desde otro celular.
 
 El cobro vence a los 6 minutos. Si vence, el bot te lo dice y puedes volver a confirmar.
+
+Si en **Ajustes** la CLABE todavía está en validación, el bot no manda cobro ni QR. Confirma el pedido y te dice que lo pagas en la caja al recoger. En el panel ese pedido sale como **En caja**, con el botón **Cobrado en efectivo**.
 
 ## 4. Mira qué pasó en el panel
 
@@ -57,8 +59,9 @@ Nota: el panel de prueba es compartido por todo el jurado, así que el menú pue
 
 ## Qué revisar del uso de CoDi
 
-- El cobro se genera con `POST /codi/pn` al número de WhatsApp del cliente, y con `POST /codi/qr` como respaldo.
-- El pedido solo se marca pagado cuando llega el webhook firmado de pey (`codi.pn.payment_received` o `codi.qr.payment_received`) y el monto coincide.
+- El cobro se genera con `POST /codi/pn` al número de WhatsApp del cliente, y con `POST /codi/qr` como respaldo. Siempre lleva el `bankAccountId` de la CLABE de la fonda. Sin estado `ACTIVE` no se crea el cobro: el pedido se paga en la caja.
+- Antes de cobrar, el cliente ve el nombre de quien recibe, los últimos 4 de la CLABE y que el cobro de demostración es de $0.01.
+- El pedido solo se marca pagado cuando llega el webhook firmado de pey (`codi.pn.payment_received` o `codi.qr.payment_received`) y el monto coincide, o cuando la fonda marca un pedido de caja como cobrado en efectivo.
 - Un pago duplicado o un webhook repetido no cambia nada.
 - Si el webhook no llega, el sistema consulta `GET /transaction/{id}` antes de vencer el cobro.
 

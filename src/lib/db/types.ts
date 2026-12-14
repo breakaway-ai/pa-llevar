@@ -12,7 +12,17 @@ type Table<Row, Optional extends keyof Row> = {
 type Base = { id: string; created_at: string };
 
 export type MenuStatus = "draft" | "published" | "archived";
-export type OrderStatus = "draft" | "on_account" | "awaiting_payment" | "paid" | "delivered" | "expired" | "cancelled";
+export type OrderStatus =
+  | "draft"
+  | "on_account"
+  | "awaiting_payment"
+  | "pay_at_counter"
+  | "paid"
+  | "delivered"
+  | "expired"
+  | "cancelled";
+/** pey codiStatus. Null until the fonda registers a CLABE. */
+export type CodiStatus = "PENDING" | "PROCESSING" | "ACTIVE" | "ERROR";
 export type ServiceKind = "mesa" | "llevar";
 export type ChargeKind = "pn" | "qr";
 export type ChargeStatus = "pending" | "paid" | "expired";
@@ -21,6 +31,12 @@ export type RestaurantRow = Base & {
   name: string;
   wa_phone_number_id: string | null;
   pey_bank_account_id: string | null;
+  /** Last 4 digits only. The full CLABE is never stored. */
+  clabe_last4: string | null;
+  account_holder_name: string | null;
+  codi_status: CodiStatus | null;
+  codi_error: string | null;
+  codi_checked_at: string | null;
   wa_waba_id: string | null;
   wa_display_phone: string | null;
   wa_connected_at: string | null;
@@ -146,6 +162,11 @@ export type Database = {
         | Auto
         | "wa_phone_number_id"
         | "pey_bank_account_id"
+        | "clabe_last4"
+        | "account_holder_name"
+        | "codi_status"
+        | "codi_error"
+        | "codi_checked_at"
         | "wa_waba_id"
         | "wa_display_phone"
         | "wa_connected_at"

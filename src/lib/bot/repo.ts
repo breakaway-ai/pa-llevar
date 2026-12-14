@@ -16,25 +16,31 @@ export function supabaseBotRepo(): BotRepo {
     async resolve(msg) {
       const restaurant = await db
         .from("restaurants")
-        .select("id, name, wa_phone_number_id, bot_tone")
+        .select("id, name, wa_phone_number_id, bot_tone, pey_bank_account_id, codi_status, account_holder_name, clabe_last4")
         .eq("wa_phone_number_id", msg.phoneNumberId)
         .maybeSingle();
       if (restaurant.error) fail("No se pudo buscar el restaurante", restaurant.error);
-      if (!restaurant.data?.wa_phone_number_id) return null;
+      const row = restaurant.data;
+      if (!row?.wa_phone_number_id) return null;
       const customer = await db
         .from("customers")
         .select("id")
-        .eq("restaurant_id", restaurant.data.id)
+        .eq("restaurant_id", row.id)
         .eq("wa_id", msg.waId)
         .maybeSingle();
       if (customer.error) fail("No se pudo buscar el cliente", customer.error);
       if (!customer.data) return null;
+      const collector =
+        row.codi_status === "ACTIVE" && row.pey_bank_account_id && row.account_holder_name && row.clabe_last4
+          ? { holderName: row.account_holder_name, clabeLast4: row.clabe_last4 }
+          : null;
       return {
         restaurant: {
-          id: restaurant.data.id,
-          name: restaurant.data.name,
-          waPhoneNumberId: restaurant.data.wa_phone_number_id,
-          tone: restaurant.data.bot_tone,
+          id: row.id,
+          name: row.name,
+          waPhoneNumberId: row.wa_phone_number_id,
+          tone: row.bot_tone,
+          collector,
         },
         customerId: customer.data.id,
       };

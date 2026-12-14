@@ -17,6 +17,11 @@ function authorized(header: string | null): boolean {
   return given.length === want.length && timingSafeEqual(given, want);
 }
 
+/** Hidden outside mock mode. A GET used to answer 405, which showed the route exists. */
+export function GET(): Response {
+  return Response.json({ error: "not found" }, { status: 404 });
+}
+
 /**
  * Development-only. With PEY_MODE=mock, posts a signed payment webhook through
  * the same handler pey uses. Refuses to exist in live mode.

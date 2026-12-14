@@ -7,15 +7,17 @@ import { Alert, EmptyState } from "@/components/ui";
 import type { BoardOrder } from "@/lib/panel/queries";
 import { OrderCard } from "../order-card";
 import { useLiveRefresh } from "../use-live-refresh";
-import { markDelivered, reconcile, simulateCodiPayment } from "./actions";
+import { markDelivered, markPaidInCash, reconcile, simulateCodiPayment } from "./actions";
 
 const RECONCILE_EVERY_MS = 30_000;
 
-function kitchenStatus(toPrepare: number, waiting: number): string {
+function kitchenStatus(toPrepare: number, waiting: number, atCounter: number): string {
   const prepare =
     toPrepare === 0 ? "Sin pedidos por entregar." : toPrepare === 1 ? "1 pedido por entregar." : `${toPrepare} pedidos por entregar.`;
-  if (waiting === 0) return prepare;
-  return `${waiting === 1 ? "1 pedido esperando pago." : `${waiting} pedidos esperando pago.`} ${prepare}`;
+  const counter =
+    atCounter === 0 ? "" : atCounter === 1 ? " 1 se paga en la caja." : ` ${atCounter} se pagan en la caja.`;
+  if (waiting === 0) return `${prepare}${counter}`;
+  return `${waiting === 1 ? "1 pedido esperando pago." : `${waiting} pedidos esperando pago.`}${counter} ${prepare}`;
 }
 
 export function LiveOrders({
@@ -61,16 +63,28 @@ export function LiveOrders({
     });
   }
 
+  function cash(orderId: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await markPaidInCash(orderId);
+      if (!result.ok) setError(result.error);
+    });
+  }
+
   const toPrepare = orders.filter((order) => order.status === "paid").length;
-  const waiting = orders.filter((order) => order.status === "awaiting_payment").length;
-  const status = kitchenStatus(toPrepare, waiting);
+  const atCounter = orders.filter((order) => order.status === "pay_at_counter").length;
+  const waiting = orders.filter((order) => order.status === "awaiting_payment" || order.status === "pay_at_counter").length;
+  const status = kitchenStatus(toPrepare, waiting, atCounter);
 
   // Grouped for reading only; each column keeps the order the server sent (oldest first).
   const columns = [
-    { key: "pago", title: "Esperando pago", empty: "Nadie está esperando pago.", match: ["awaiting_payment"] },
+    { key: "pago", title: "Esperando pago", empty: "Nadie está esperando pago.", match: ["awaiting_payment", "pay_at_counter"] },
     { key: "entregar", title: "Por entregar", empty: "Nada por entregar.", match: ["paid"] },
     { key: "cerrados", title: "Cerrados", empty: "Todavía no se cierra ningún pedido.", match: ["delivered", "expired", "cancelled"] },
-  ].map((column) => ({ ...column, orders: orders.filter((order) => column.match.includes(order.status)) }));
+  ].map((column) => ({
+    ...column,
+    orders: orders.filter((order) => (column.match as BoardOrder["status"][]).includes(order.status)),
+  }));
 
   function actions(order: BoardOrder) {
     return (
@@ -79,6 +93,14 @@ export function LiveOrders({
           <button type="button" disabled={pending} onClick={() => deliver(order.id)} className="btn btn-cilantro">
             Marcar entregado
           </button>
+        ) : null}
+        {order.status === "pay_at_counter" ? (
+          <>
+            <p className="text-sm text-cacao-suave">Se paga en la caja, al recoger.</p>
+            <button type="button" disabled={pending} onClick={() => cash(order.id)} className="btn btn-primary">
+              Cobrado en efectivo
+            </button>
+          </>
         ) : null}
         {mockPay && order.status === "awaiting_payment" ? (
           <button type="button" disabled={pending} onClick={() => simulate(order.id)} className="btn btn-maiz">

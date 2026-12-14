@@ -18,14 +18,16 @@ const QR_MISSING = /no\s+(me\s+|te\s+)?(lleg|aparece|veo|hay|sali[oó]|est[aá])
 const claimsQr = (reply: string) => !reply.includes("?") && /mandé|envié|ah[ií] (te )?va|acabo de (mandar|enviar)/i.test(reply);
 const QR_IMAGE_REPLY = "Ahí va la imagen del código QR. Ábrela y escanéala con la app de tu banco, opción CoDi.";
 const QR_FAILED_REPLY = "No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.";
+const COUNTER_REPLY = "Por ahora este pedido se paga en la caja, cuando pases por él.";
 
 /** send_qr had nothing to charge, so the model's own answer explains it better than a failure notice. */
 const NOTHING_TO_CHARGE = ["no_order", "stale", "superseded"];
 
 /** Whether this turn already got an image out. The model often says it sent the QR without calling the tool. */
-function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" | "absent" {
+function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" | "absent" | "codi_unavailable" {
   if (!messages) return "absent";
   let failed = false;
+  let unavailable = false;
   for (const message of messages) {
     if (message.role !== "tool" || !Array.isArray(message.content)) continue;
     for (const part of message.content) {
@@ -33,9 +35,11 @@ function sendQrStatus(messages: ModelMessage[] | undefined): "sent" | "failed" |
       const output = part.output as { status?: string; value?: { status?: string } };
       const status = output?.value?.status ?? output?.status;
       if (status === "sent") return "sent";
-      if (!status || !NOTHING_TO_CHARGE.includes(status)) failed = true;
+      if (status === "codi_unavailable") unavailable = true;
+      else if (!status || !NOTHING_TO_CHARGE.includes(status)) failed = true;
     }
   }
+  if (unavailable) return "codi_unavailable";
   return failed ? "failed" : "absent";
 }
 
@@ -44,7 +48,7 @@ export type BotRepo = {
   resolve(
     msg: InboundMessage,
   ): Promise<{
-    restaurant: { id: string; name: string; waPhoneNumberId: string; tone?: string | null };
+    restaurant: { id: string; name: string; waPhoneNumberId: string; tone?: string | null; collector?: { holderName: string; clabeLast4: string } | null };
     customerId: string;
   } | null>;
   /** Inbound messages of the customer since `since`, not counting `exceptWaMessageId`. */
@@ -206,6 +210,7 @@ export function createInboundHandler(deps: BotDeps) {
             id: restaurant.id,
             name: restaurant.name,
             tone: restaurant.tone ?? null,
+            collector: restaurant.collector ?? null,
           },
           customerId,
           menu,
@@ -229,10 +234,13 @@ export function createInboundHandler(deps: BotDeps) {
         let status = sendQrStatus(turn);
         // A previous "sent" can mean Meta accepted an image the phone never showed.
         if (status === "sent" && QR_MISSING.test(asked)) status = "absent";
-        if (status === "absent" && !(await superseded())) {
+        if (status === "codi_unavailable") {
+          reply = COUNTER_REPLY;
+        } else if (status === "absent" && !(await superseded())) {
           try {
             const result = await deps.resendQr({ restaurantId: restaurant.id, customerId });
             if (result.status === "sent") reply = QR_IMAGE_REPLY;
+            else if (result.status === "codi_unavailable") reply = COUNTER_REPLY;
             else if (result.status === "no_order") {
               // Nothing is waiting for payment, so the model's answer stands, unless it says the
               // image is in the chat. That turn is not stored: the next one would believe it.

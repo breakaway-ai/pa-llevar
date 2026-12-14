@@ -70,7 +70,7 @@ export function memoryOrdersRepo(seed: {
           o.restaurantId === order.restaurantId &&
           o.customerId === order.customerId &&
           o.status === to &&
-          (to === "draft" || to === "awaiting_payment"),
+          (to === "draft" || to === "awaiting_payment" || to === "pay_at_counter"),
       );
       if (clash) throw new Error("unique violation");
       order.status = to;
