@@ -5,8 +5,8 @@ import { createOrdersPanel } from "./panel";
 async function setup(status: "awaiting_payment" | "paid") {
   const store = memoryOrdersRepo({
     restaurants: [
-      { id: "rest-1", name: "Fonda Doña Mary", waPhoneNumberId: null, bankAccountId: null },
-      { id: "rest-2", name: "Otra fonda", waPhoneNumberId: null, bankAccountId: null },
+      { id: "rest-1", name: "Fonda Doña Mary", waPhoneNumberId: null, bankAccountId: null, codiStatus: null, accountHolderName: null, clabeLast4: null },
+      { id: "rest-2", name: "Otra fonda", waPhoneNumberId: null, bankAccountId: null, codiStatus: null, accountHolderName: null, clabeLast4: null },
     ],
     customers: [{ id: "cust-ana", waId: "5215512345678", phone10: "5512345678" }],
     menus: [],
@@ -34,4 +34,16 @@ it("refuses to touch another restaurant's order", async () => {
   await expect(panel.markDelivered("rest-2", orderId)).rejects.toThrow("No autorizado");
   await expect(panel.markDelivered("rest-1", "missing")).rejects.toThrow("No autorizado");
   expect(store.orders[0].status).toBe("paid");
+});
+
+it("marks a counter order paid in cash", async () => {
+  const { store, orderId, panel } = await setup("awaiting_payment");
+  store.orders[0].status = "pay_at_counter";
+  await panel.markPaidInCash("rest-1", orderId);
+  expect(store.orders[0].status).toBe("paid");
+});
+
+it("refuses to take cash for an order that is not at the counter", async () => {
+  const { orderId, panel } = await setup("paid");
+  await expect(panel.markPaidInCash("rest-1", orderId)).rejects.toThrow("no se paga en la caja");
 });

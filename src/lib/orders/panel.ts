@@ -13,6 +13,15 @@ export function createOrdersPanel(deps: { repo: Pick<OrdersRepo, "getOrder" | "m
       }
       return true;
     },
+    /** The customer pays this order in cash at the counter. */
+    async markPaidInCash(restaurantId: string, orderId: string): Promise<boolean> {
+      const order = await deps.repo.getOrder(orderId);
+      if (!order || order.restaurantId !== restaurantId) throw new Error("No autorizado");
+      if (order.status !== "pay_at_counter" || !(await deps.repo.moveOrder(orderId, ["pay_at_counter"], "paid", new Date()))) {
+        throw new Error("Este pedido no se paga en la caja");
+      }
+      return true;
+    },
   };
 }
 

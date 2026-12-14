@@ -109,7 +109,7 @@ describe("handleInbound", () => {
     );
     expect(s.deps.runAgent).toHaveBeenCalledWith(
       expect.objectContaining({
-        restaurant: { id: "rest-1", name: "Fonda Doña Mary", tone: null },
+        restaurant: { id: "rest-1", name: "Fonda Doña Mary", tone: null, collector: null },
         customerId: "cust-1",
         menu,
         history: [{ role: "user", text: "Hola" }],
@@ -389,5 +389,18 @@ describe("handleInbound", () => {
     });
     await s.handle(msg({ text: "mejor el qr" }));
     expect(s.sent.at(-1)?.body).toBe("No pude mandar la imagen del código QR. Escríbeme QR y lo intento otra vez.");
+  });
+
+  it("tells the diner to pay at the counter when CoDi is off", async () => {
+    const requestQr = vi.fn(async () => ({ status: "codi_unavailable" }));
+    const s = setup({ recentInbound: 1 });
+    s.deps.resendQr = requestQr;
+    s.deps.runAgent.mockResolvedValueOnce({
+      reply: "Listo, te mandé el código QR.",
+      messages: [],
+    });
+    await s.handle(msg({ text: "mandame el qr" }));
+    expect(requestQr).toHaveBeenCalledOnce();
+    expect(s.sent.at(-1)?.body).toContain("se paga en la caja");
   });
 });

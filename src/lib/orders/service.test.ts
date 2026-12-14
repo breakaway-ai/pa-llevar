@@ -13,11 +13,22 @@ const ids = { restaurantId: R, customerId: "cust-ana" };
 const otherIds = { restaurantId: R, customerId: "cust-beto" };
 const foreignIds = { restaurantId: R, customerId: "cust-foreign" };
 
-function setup(opts: { demoChargeCents?: number } = {}) {
+function setup(opts: { demoChargeCents?: number; codi?: "active" | "off" } = {}) {
   let now = new Date("2026-12-05T19:00:00Z");
+  const active = opts.codi !== "off";
   const store = memoryOrdersRepo({
     now: () => now,
-    restaurants: [{ id: R, name: "Fonda Doña Mary", waPhoneNumberId: "PNID1", bankAccountId: null }],
+    restaurants: [
+      {
+        id: R,
+        name: "Fonda Doña Mary",
+        waPhoneNumberId: "PNID1",
+        bankAccountId: active ? "ba_dona" : null,
+        codiStatus: active ? "ACTIVE" : null,
+        accountHolderName: active ? "María López" : null,
+        clabeLast4: active ? "5713" : null,
+      },
+    ],
     customers: [
       { id: "cust-ana", waId: "5215512345678", phone10: "5512345678" },
       { id: "cust-beto", waId: "5215587654321", phone10: "5587654321" },
@@ -209,6 +220,7 @@ describe("confirmAndCharge", () => {
         concept: "Pa llevar 1 Fonda Dona Mary",
         numRef: "1",
         metadata: { orderId: s.store.orders[0].id, restaurantId: R },
+        bankAccountId: "ba_dona",
       }),
     );
     expect(s.store.orders[0].status).toBe("awaiting_payment");
@@ -266,6 +278,25 @@ describe("confirmAndCharge", () => {
     expect(await s.confirmAndCharge(ids)).toMatchObject({ status: "charged", orderNumber: 2 });
     expect(s.store.orders.map((o) => o.status)).toEqual(["expired", "awaiting_payment"]);
   });
+
+  it("does not call pey when the CLABE is not active and leaves the order to pay at the counter", async () => {
+    const s = setup({ codi: "off" });
+    await fullOrder(s);
+    expect(await s.confirmAndCharge(ids)).toEqual({ status: "pay_at_counter", orderNumber: 1, totalCents: 37500 });
+    expect(s.pey.createPush).not.toHaveBeenCalled();
+    expect(s.store.orders[0].status).toBe("pay_at_counter");
+    expect(s.store.charges).toHaveLength(0);
+    expect(await s.requestQr(ids)).toEqual({ status: "codi_unavailable" });
+    expect(s.pey.createQr).not.toHaveBeenCalled();
+    expect(s.store.orders[0].status).toBe("pay_at_counter");
+  });
+
+  it("pays at the counter even without a Mexican phone when CoDi is off", async () => {
+    const s = setup({ codi: "off" });
+    await fullOrder(s, foreignIds);
+    expect(await s.confirmAndCharge(foreignIds)).toMatchObject({ status: "pay_at_counter", orderNumber: 1 });
+    expect(s.pey.createPush).not.toHaveBeenCalled();
+  });
 });
 
 describe("requestQr", () => {
@@ -274,16 +305,27 @@ describe("requestQr", () => {
     await fullOrder(s);
     await s.confirmAndCharge(ids);
     expect(await s.requestQr(ids)).toEqual({ status: "sent", orderNumber: 1 });
-    expect(s.pey.createQr).toHaveBeenCalledWith(expect.objectContaining({ amountCents: 37500, numRef: "1" }));
+    expect(s.pey.createQr).toHaveBeenCalledWith(
+      expect.objectContaining({ amountCents: 37500, numRef: "1", bankAccountId: "ba_dona" }),
+    );
     const qrCharge = s.store.charges.find((c) => c.kind === "qr")!;
     expect(qrCharge).toMatchObject({ qrId: "QR2", status: "pending", amountCents: 37500 });
-    expect(s.wa.sendImageBytes).toHaveBeenCalledWith(
-      "PNID1",
-      "5215512345678",
-      Buffer.from(MOCK_QR_PNG_BASE64, "base64"),
-      expect.stringContaining("$375.00"),
-    );
+    const caption = s.wa.sendImageBytes.mock.calls[0][3];
+    expect(caption).toContain("$375.00");
+    expect(caption).toContain("María López");
+    expect(caption).toContain("CLABE terminación 5713");
     expect(s.store.outbound.at(-1)).toMatchObject({ kind: "image" });
+  });
+
+  it("puts the demo amount and the collector on the QR caption", async () => {
+    const s = setup({ demoChargeCents: 1 });
+    await fullOrder(s);
+    await s.confirmAndCharge(ids);
+    await s.requestQr(ids);
+    const caption = s.wa.sendImageBytes.mock.calls[0][3];
+    expect(caption).toContain("María López");
+    expect(caption).toContain("CLABE terminación 5713");
+    expect(caption).toContain("El cobro de demostración es de $0.01");
   });
 
   it("does not tell WhatsApp to send a QR that is not a PNG", async () => {

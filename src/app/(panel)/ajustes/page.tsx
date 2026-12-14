@@ -4,8 +4,11 @@ import { PageHeader } from "@/components/ui";
 import { requireRestaurant } from "@/lib/auth";
 import { adminDb } from "@/lib/db/admin";
 import { serverDb } from "@/lib/db/server";
+import type { CodiStatus } from "@/lib/db/types";
+import { refreshRestaurantClabe, type ClabeView } from "@/lib/pey/clabe";
 import { whatsappStatus } from "@/lib/whatsapp/status";
 import { SignOutButton } from "../sign-out-button";
+import { ClabeForm } from "./clabe-form";
 import { RenameForm } from "./rename-form";
 import { ThanksForm } from "./thanks-form";
 import { ToneForm } from "./tone-form";
@@ -19,17 +22,28 @@ export default async function SettingsPage() {
     (await serverDb()).auth.getUser(),
     adminDb()
       .from("restaurants")
-      .select("thank_on_delivery, google_review_url, bot_tone")
+      .select(
+        "thank_on_delivery, google_review_url, bot_tone, pey_bank_account_id, clabe_last4, account_holder_name, codi_status, codi_error, codi_checked_at",
+      )
       .eq("id", restaurant.id)
       .single(),
   ]);
   const connected = Boolean(status.phoneNumberId && status.wabaId);
+  const row = prefs.data;
+  const clabe = await refreshRestaurantClabe(restaurant.id, {
+    peyBankAccountId: row?.pey_bank_account_id ?? null,
+    clabeLast4: row?.clabe_last4 ?? null,
+    accountHolderName: row?.account_holder_name ?? null,
+    codiStatus: row?.codi_status ?? null,
+    codiError: row?.codi_error ?? null,
+    codiCheckedAt: row?.codi_checked_at ?? null,
+  });
 
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <PageHeader
         title="Ajustes"
-        lede="El nombre de tu fonda, cómo habla el bot, el agradecimiento, el WhatsApp y tu cuenta."
+        lede="El nombre de tu fonda, la cuenta para cobrar, cómo habla el bot y tu WhatsApp."
       />
 
       <section aria-labelledby="fonda" className="card flex flex-col gap-3 p-4 sm:p-5">
@@ -37,6 +51,14 @@ export default async function SettingsPage() {
           Tu fonda
         </h2>
         <RenameForm name={restaurant.name} />
+      </section>
+
+      <section aria-labelledby="clabe" className="card flex flex-col gap-3 p-4 sm:p-5">
+        <h2 id="clabe" className="font-display text-xl font-semibold text-barro-deep">
+          Cuenta para cobrar (CLABE)
+        </h2>
+        <ClabeNote view={clabe} />
+        <ClabeForm holder={clabe.accountHolderName ?? ""} hasAccount={Boolean(clabe.peyBankAccountId)} />
       </section>
 
       <section aria-labelledby="tono" className="card flex flex-col gap-3 p-4 sm:p-5">
@@ -85,4 +107,42 @@ export default async function SettingsPage() {
       </section>
     </div>
   );
+}
+
+function ClabeNote({ view }: { view: ClabeView }) {
+  const status = view.codiStatus;
+  if (!view.peyBankAccountId || !status) {
+    return (
+      <p className="text-sm text-cacao-suave">
+        Registra la CLABE de la fonda para cobrar con CoDi. Sin ella, los pedidos se pagan en la caja.
+      </p>
+    );
+  }
+  if (status === "ACTIVE") {
+    return (
+      <p role="status" className="text-sm font-semibold text-cilantro">
+        Ya puedes cobrar con CoDi. Terminación {view.clabeLast4}
+        {view.accountHolderName ? `, a nombre de ${view.accountHolderName}` : ""}.
+      </p>
+    );
+  }
+  if (status === "ERROR") {
+    return (
+      <p role="alert" className="alert">
+        {view.codiError || "Banxico no pudo activar esta CLABE."} Puedes cambiarla abajo.
+      </p>
+    );
+  }
+  return (
+    <p role="status" className="text-sm text-cacao">
+      <StatusLabel status={status} /> Banxico la valida en hasta 5 días hábiles. Mientras tanto, los pedidos se pagan en
+      la caja.
+      {view.clabeLast4 ? ` Terminación ${view.clabeLast4}.` : ""}
+    </p>
+  );
+}
+
+function StatusLabel({ status }: { status: CodiStatus }) {
+  if (status === "PROCESSING") return <strong className="font-bold">En proceso.</strong>;
+  return <strong className="font-bold">En validación.</strong>;
 }

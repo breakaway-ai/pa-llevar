@@ -16,4 +16,4 @@ curl -s -X POST "http://localhost:3000/api/dev/pey/confirm" \
 
 La respuesta `{ "result": "paid" }` es la del handler real. En **Pedidos**, el mismo camino es el botón **Simular pago CoDi**, que solo se pinta en modo mock y exige sesión del dueño de esa fonda.
 
-`PEY_MODE=live` es el cobro de verdad. El endpoint de desarrollo responde 404.
+`PEY_MODE=live` es el cobro de verdad. El endpoint de desarrollo responde 404, también a un GET.

@@ -5,6 +5,7 @@ import { CHARGE_TTL_SECONDS, PeyError, type createPush, type createQr, type getT
 import { renderCodiQr } from "@/lib/pey/qr-image";
 import { WhatsAppError, type sendImageBytes, type sendText } from "@/lib/whatsapp/client";
 import type { Charge, Customer, Order, OrderLine, OrdersRepo, Restaurant } from "./repo";
+import { activeCollector } from "./repo";
 
 export type OrdersDeps = {
   repo: OrdersRepo;
@@ -36,7 +37,9 @@ export type ChargeResult =
   /** The menu changed since the order was put together: it has to be quoted again. */
   | { status: "stale" }
   | { status: "no_mexican_phone" }
-  | { status: "pey_error"; type: string };
+  | { status: "pey_error"; type: string }
+  /** CoDi is not active for this fonda. The order waits to be paid at the counter. */
+  | { status: "pay_at_counter"; orderNumber: number; totalCents: number };
 
 export type QrResult =
   | { status: "sent"; orderNumber: number }
@@ -44,7 +47,9 @@ export type QrResult =
   | { status: "stale" }
   | { status: "pey_error"; type: string }
   /** pey devolvió el cobro, pero WhatsApp no aceptó la imagen. */
-  | { status: "send_error" };
+  | { status: "send_error" }
+  /** The fonda's CLABE is not ACTIVE, so no QR is created. */
+  | { status: "codi_unavailable" };
 
 const PNG_SIGNATURE = "89504e470d0a1a0a";
 
@@ -203,6 +208,12 @@ export function createOrdersService(deps: OrdersDeps) {
       : `${formatMXN(chargedCents)} (cobro de demostración; tu pedido es de ${formatMXN(order.totalCents)})`;
   }
 
+  function qrCaption(restaurant: Restaurant, order: Order, chargedCents: number): string {
+    const demoLine =
+      demo && chargedCents !== order.totalCents ? ` El cobro de demostración es de ${formatMXN(chargedCents)}.` : "";
+    return `Escanea este código con la app de tu banco (opción CoDi) para pagar ${amountText(chargedCents, order)} de tu pedido #${order.number}.${demoLine} El cobro entra a ${restaurant.accountHolderName}, CLABE terminación ${restaurant.clabeLast4}. Vence en 6 minutos.`;
+  }
+
   /** Turns the draft into an order awaiting payment and sends the CoDi request to the customer's phone. */
   async function confirmAndCharge(p: Ids): Promise<ChargeResult> {
     await reconcileExpired(p.restaurantId);
@@ -210,12 +221,30 @@ export function createOrdersService(deps: OrdersDeps) {
     if (pending) return { status: "already_pending", orderNumber: pending.number };
 
     const draft = await repo.findOrder(p.restaurantId, p.customerId, "draft");
-    if (!draft) return { status: "no_draft" };
+    if (!draft) {
+      const counter = await repo.findOrder(p.restaurantId, p.customerId, "pay_at_counter");
+      if (counter) return { status: "pay_at_counter", orderNumber: counter.number, totalCents: counter.totalCents };
+      return { status: "no_draft" };
+    }
     const missing = await incomplete(draft);
     if (missing.length > 0) return { status: "incomplete", missing };
     if (await stale(draft)) return { status: "stale" };
 
     const { restaurant, customer } = await parties(p);
+    const collector = activeCollector(restaurant);
+    if (!collector) {
+      const open = await repo.findOrder(p.restaurantId, p.customerId, "pay_at_counter");
+      if (open) return { status: "pay_at_counter", orderNumber: open.number, totalCents: open.totalCents };
+      if (!(await repo.moveOrder(draft.id, ["draft"], "pay_at_counter"))) {
+        const counter = await repo.findOrder(p.restaurantId, p.customerId, "pay_at_counter");
+        return {
+          status: "pay_at_counter",
+          orderNumber: counter?.number ?? draft.number,
+          totalCents: counter?.totalCents ?? draft.totalCents,
+        };
+      }
+      return { status: "pay_at_counter", orderNumber: draft.number, totalCents: draft.totalCents };
+    }
     if (!customer.phone10) return { status: "no_mexican_phone" };
 
     // Claim the order before calling pey, so two confirmations in a row cannot both charge.
@@ -230,7 +259,7 @@ export function createOrdersService(deps: OrdersDeps) {
         concept: buildConcept(draft.number, restaurant.name, demo),
         numRef: buildNumRef(draft.number),
         metadata: { orderId: draft.id, restaurantId: restaurant.id },
-        ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
+        bankAccountId: collector.bankAccountId,
       });
       await repo.createCharge({
         orderId: draft.id,
@@ -259,6 +288,10 @@ export function createOrdersService(deps: OrdersDeps) {
    */
   async function requestQr(p: Ids, opts: { onlyPending?: boolean } = {}): Promise<QrResult> {
     await reconcileExpired(p.restaurantId);
+    const { restaurant, customer } = await parties(p);
+    const collector = activeCollector(restaurant);
+    if (!collector) return { status: "codi_unavailable" };
+
     let order = await repo.findOrder(p.restaurantId, p.customerId, "awaiting_payment");
     let claimed = false;
     if (!order) {
@@ -271,7 +304,6 @@ export function createOrdersService(deps: OrdersDeps) {
       claimed = true;
     }
 
-    const { restaurant, customer } = await parties(p);
     const amountCents = amountFor(order);
     try {
       const qr = await pey.createQr({
@@ -279,7 +311,7 @@ export function createOrdersService(deps: OrdersDeps) {
         concept: buildConcept(order.number, restaurant.name, demo),
         numRef: buildNumRef(order.number),
         metadata: { orderId: order.id, restaurantId: restaurant.id },
-        ...(restaurant.bankAccountId ? { bankAccountId: restaurant.bankAccountId } : {}),
+        bankAccountId: collector.bankAccountId,
       });
       const png = (await renderCodiQr(qr.qrString)) ?? (qr.qrImageBase64 ? qrPng(qr.qrImageBase64) : null);
       if (!png) throw new PeyError(502, "NO_QR_IMAGE", "pey no generó un PNG del QR");
@@ -295,7 +327,7 @@ export function createOrdersService(deps: OrdersDeps) {
       await notify(restaurant, customer, {
         kind: "image",
         png,
-        caption: `Escanea este código con la app de tu banco (opción CoDi) para pagar ${amountText(amountCents, order)} de tu pedido #${order.number}. Vence en 6 minutos.`,
+        caption: qrCaption(restaurant, order, amountCents),
       });
     } catch (err) {
       if (claimed && !(await repo.hasPendingCharge(order.id))) {

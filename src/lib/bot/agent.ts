@@ -28,7 +28,7 @@ export type HistoryEntry = {
 };
 
 export type AgentContext = {
-  restaurant: { id: string; name: string; tone?: string | null };
+  restaurant: { id: string; name: string; tone?: string | null; collector?: { holderName: string; clabeLast4: string } | null };
   customerId: string;
   menu: MenuForBot;
   history: HistoryEntry[];
@@ -102,7 +102,7 @@ function guarded<I, O>(
   };
 }
 
-export function orderTools(orders: AgentOrders, run: Run) {
+export function orderTools(orders: AgentOrders, run: Run, codi: boolean) {
   return {
     set_order: tool({
       description:
@@ -137,19 +137,21 @@ export function orderTools(orders: AgentOrders, run: Run) {
       }),
     }),
     confirm_and_charge: tool({
-      description:
-        "Cierra el pedido y manda la solicitud de cobro CoDi a la app del banco del cliente. Llámala solo después de que el cliente haya confirmado con un sí claro el pedido y el total.",
+      description: codi
+        ? "Cierra el pedido y manda la solicitud de cobro CoDi a la app del banco del cliente, a la CLABE de la fonda. Llámala solo después de que el cliente haya confirmado con un sí claro el pedido, el total y quién cobra."
+        : "Cierra el pedido para que se pague en la caja. No manda un cobro ni un QR. Llámala solo después de que el cliente haya confirmado con un sí claro el pedido y el total.",
       inputSchema: z.object({}),
       contextSchema: customerContext,
       execute: guarded("confirm_and_charge", run, async (_: unknown, ids) => {
         const result = await orders.confirmAndCharge(ids);
-        if (result.status === "charged") run.charged = true;
+        if (result.status === "charged" || result.status === "pay_at_counter") run.charged = true;
         return result;
       }),
     }),
     send_qr: tool({
-      description:
-        "Manda al cliente, como imagen en este chat, un código QR de CoDi para pagar su pedido. Úsala cuando no le llegue la notificación de cobro, cuando su número no sea mexicano o cuando prefiera pagar con QR. Si todavía no hay un cobro en curso, úsala solo después de que haya confirmado con un sí claro el pedido y el total.",
+      description: codi
+        ? "Manda al cliente, como imagen en este chat, un código QR de CoDi para pagar su pedido. Úsala cuando no le llegue la notificación de cobro, cuando su número no sea mexicano o cuando prefiera pagar con QR. Si todavía no hay un cobro en curso, úsala solo después de que haya confirmado con un sí claro el pedido y el total."
+        : "No la uses. CoDi no está activo y el pedido se paga en la caja.",
       inputSchema: z.object({}),
       contextSchema: customerContext,
       execute: guarded("send_qr", run, async (_: unknown, ids) => {
@@ -177,6 +179,7 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps, run: Run = 
         demo: ctx.demo,
         demoChargeCents: ctx.demoChargeCents,
         tone: ctx.restaurant.tone,
+        collector: ctx.restaurant.collector,
       }),
       // Tools and this prompt are the same for every customer of the day, so they cache.
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
@@ -187,7 +190,7 @@ export function createOrderAgent(ctx: AgentContext, deps: AgentDeps, run: Run = 
   return new ToolLoopAgent({
     model: deps.model,
     instructions,
-    tools: orderTools(deps.orders, run),
+    tools: orderTools(deps.orders, run, Boolean(ctx.restaurant.collector)),
     toolsContext: { set_order: ids, confirm_and_charge: ids, send_qr: ids },
     stopWhen: [isStepCount(MAX_STEPS), () => run.superseded()],
     // stopWhen is checked after a step's tools run, so the last step must not run any:

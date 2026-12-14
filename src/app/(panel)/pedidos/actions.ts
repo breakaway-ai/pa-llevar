@@ -23,6 +23,19 @@ export async function markDelivered(orderId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+/** Marks a counter order as paid in cash. It then waits to be handed over, like a CoDi payment. */
+export async function markPaidInCash(orderId: string): Promise<ActionResult> {
+  const { restaurant } = await requireRestaurant();
+  try {
+    await ordersPanel().markPaidInCash(restaurant.id, orderId);
+  } catch (err) {
+    console.error("[panel/pedidos]", err);
+    return { ok: false, error: err instanceof Error ? err.message : "Algo salió mal" };
+  }
+  revalidatePath("/pedidos");
+  return { ok: true };
+}
+
 /** Confirms the pending CoDi charge with a signed webhook. Only exists in mock mode. */
 export async function simulateCodiPayment(orderId: string): Promise<ActionResult> {
   if (peyMode() !== "mock") return { ok: false, error: "Los cobros simulados están apagados." };
